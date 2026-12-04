@@ -18,3 +18,5 @@ demo/
 *.xdlstack
 .xdl-created.json
 .xdl-auth.json
+# Promo video work (scripts, renders, narration) — local only
+promo/
