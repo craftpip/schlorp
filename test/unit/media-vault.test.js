@@ -159,3 +159,31 @@ test("setup from keys derived at login: no password needed later, and both slots
     await assert.rejects(mk(root).setup({ passwordKey: null }), { code: "VAULT_EXISTS" });
   });
 });
+
+test("playlist posters: an encrypted video pairs with its encrypted poster through the real names", async () => {
+  const { posterIndexOf } = require("../../scan-videos/media-move");
+  await withTempDir(async (root) => {
+    const v = mk(root);
+    await v.setup("a long enough password");
+    const media = path.join(root, "media");
+    const put = async (realName) => {
+      const f = path.join(media, mc.codeName());
+      await fs.writeFile(f, "data");
+      const r = await mc.encryptToTemp(f, await v.encryptKey(), { name: realName });
+      await fs.rename(r.tmp, f);
+      return path.basename(f);
+    };
+    const video = await put("Trip.mp4");
+    const poster = await put("Trip-poster.jpg");
+    await put("Other-poster.jpg");
+    const index = async () => {
+      const names = await fs.readdir(media);
+      const shown = await Promise.all(names.map((n) => (mc.isCodeName(n) ? v.fileName(path.join(media, n)) : n)));
+      return posterIndexOf(names, shown);
+    };
+    const real = await v.fileName(path.join(media, video));
+    assert.equal((await index()).get(real.replace(/\.[^.]+$/, "").toLowerCase()), poster);
+    v.lockNow();
+    assert.equal((await index()).size, 0, "no pairing while the vault is locked");
+  });
+});

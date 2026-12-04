@@ -249,3 +249,22 @@ test("moved slots: per-scope cap bounds growth", () => {
   // newest entries survive the eviction of oldest-first keys
   assert.equal(takeMovedSlot(slots, "folder:a", "f599.mp4"), 599);
 });
+
+test("posterIndexOf: pairs by the shown name, ignores unknown names and non-posters", () => {
+  const { posterIndexOf } = require("../../scan-videos/media-move");
+  const idx = posterIndexOf(
+    ["b-poster.png", "a-poster.jpg", "k7q2m9x4c8v2b3n6", "z8q2m9x4c8v2b3n6", "clip.mp4", "Clip-poster.webp"],
+    ["b-poster.png", "a-poster.jpg", "Trip-poster.jpg", null, "clip.mp4", "Clip-poster.webp"]
+  );
+  assert.equal(idx.get("trip"), "k7q2m9x4c8v2b3n6");
+  assert.equal(idx.get("a"), "a-poster.jpg");
+  assert.equal(idx.get("clip"), "Clip-poster.webp");
+  assert.equal(idx.has("clip.mp4"), false);
+  assert.equal(idx.size, 4);
+});
+
+test("posterIndexOf: when two posters share a stem, the first in sorted order wins", () => {
+  const { posterIndexOf } = require("../../scan-videos/media-move");
+  const names = ["x-poster.png", "x-poster.jpg"];
+  assert.equal(posterIndexOf(names, names).get("x"), "x-poster.jpg");
+});

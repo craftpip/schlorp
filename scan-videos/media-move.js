@@ -139,4 +139,22 @@ function takeMovedSlot(slots, scope, key) {
   return Number.isFinite(i) && i >= 0 ? Math.floor(i) : null;
 }
 
-module.exports = { normalizeFolder, sanitizeMoveKey, isInsideMedia, mediaRelOf, resolveMoveSource, posterStemOf, findCompanionPosters, splitStacksByCoverage, stashMovedSlot, takeMovedSlot, MOVED_SLOT_CAP_PER_SCOPE };
+// Poster index for one folder: lowercased "<stem>" → poster file name on disk.
+// `shownNames[i]` is the name to pair by — the real name stored inside a
+// hidden-name (encrypted) file, or the disk name; null when unknown (vault
+// locked). The first match in sorted order wins.
+function posterIndexOf(diskNames, shownNames) {
+  const order = diskNames.map((n, i) => i).sort((a, b) => (diskNames[a] < diskNames[b] ? -1 : diskNames[a] > diskNames[b] ? 1 : 0));
+  const idx = new Map();
+  for (const i of order) {
+    const shown = shownNames[i];
+    if (!shown || !POSTER_IMG_EXT.test(shown)) continue;
+    const m = /^(.*)-poster\.[^.]+$/i.exec(shown);
+    if (!m) continue;
+    const stem = m[1].toLowerCase();
+    if (!idx.has(stem)) idx.set(stem, diskNames[i]);
+  }
+  return idx;
+}
+
+module.exports = { normalizeFolder, posterIndexOf, sanitizeMoveKey, isInsideMedia, mediaRelOf, resolveMoveSource, posterStemOf, findCompanionPosters, splitStacksByCoverage, stashMovedSlot, takeMovedSlot, MOVED_SLOT_CAP_PER_SCOPE };

@@ -7,7 +7,7 @@ const fs = require("fs/promises");
 const { run } = require("./scan-videos/index");
 const { buildBrowserFromLocalProfile } = require("./scan-videos/browser");
 const { scanSavedPage } = require("./scan-videos/scan-saved");
-const { sanitizeMoveKey, isInsideMedia, mediaRelOf, resolveMoveSource, findCompanionPosters, splitStacksByCoverage, stashMovedSlot, takeMovedSlot } = require("./scan-videos/media-move");
+const { posterIndexOf, sanitizeMoveKey, isInsideMedia, mediaRelOf, resolveMoveSource, findCompanionPosters, splitStacksByCoverage, stashMovedSlot, takeMovedSlot } = require("./scan-videos/media-move");
 const { loadAppConfig, normalizeAccountName, resolveAccountConfig, resolveProfileConfig, getStateFilePath, normalizeCdpUrl, ensureDefaultStateFiles } = require("./scan-videos/config");
 const { generatePosterThumbnail, selectPosterTargets, posterStemOf, isVideoFileName, POSTER_SIBLING_RE, posterStemOfName } = require("./scan-videos/download");
 const { WebSocketServer } = require("ws");
@@ -2648,6 +2648,20 @@ app.get("/api/playlists/:id", async (req, res) => {
     if (!pl) return res.status(404).json({ ok: false, error: "playlist not found" });
     // Enrich items with file stats for Media playlist view
     const enriched = [];
+    // Posters per folder, indexed once per request by the shown name: plain
+    // posters by disk name ("<stem>-poster.jpg"), hidden-name posters by the
+    // real name stored inside them (vault unlocked) — same rule as the grid.
+    const posterIndexes = new Map();
+    const posterIndexFor = (dirFull) => {
+      if (!posterIndexes.has(dirFull)) {
+        posterIndexes.set(dirFull, (async () => {
+          const names = await fs.readdir(dirFull).catch(() => []);
+          const shown = await mapLimit(names, 64, async (n) => (mediaCrypto.isCodeName(n) ? mediaVault.fileName(path.join(dirFull, n)).catch(() => null) : n));
+          return posterIndexOf(names, shown);
+        })());
+      }
+      return posterIndexes.get(dirFull);
+    };
     for (const it of pl.items) {
       const fullPath = path.join(mediaDir, ...it.key.split("/").filter(Boolean));
       const rel = path.relative(mediaDir, fullPath);
@@ -2656,22 +2670,8 @@ app.get("/api/playlists/:id", async (req, res) => {
       if (!stat || !stat.isFile()) { enriched.push({ key: it.key, addedAt: it.addedAt, missing: true }); continue; }
       const ft = fileEntryTimes(stat);
       const name = it.key.split("/").pop() || it.key;
-      // Poster sibling lookup (same convention as listMediaDir `thumb`):
-      // `<stem>-poster.jpg` next to the video, key-relative for /media/ URLs.
-      let thumb = null;
-      const ext = String(name.split(".").pop() || "").toLowerCase();
-      if (["mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "3gp", "flv", "ts", "m3u8"].includes(ext)) {
-        const stem = name.replace(/\.[^.]+$/, "");
-        const dirPrefix = it.key.includes("/") ? it.key.slice(0, it.key.lastIndexOf("/")) : "";
-        for (const pext of ["jpg", "jpeg", "png", "webp", "avif", "gif"]) {
-          const candKey = (dirPrefix ? `${dirPrefix}/` : "") + `${stem}-poster.${pext}`;
-          const candPath = path.join(mediaDir, ...candKey.split("/").filter(Boolean));
-          const cstat = await fs.stat(candPath).catch(() => null);
-          if (cstat && cstat.isFile()) { thumb = candKey; break; }
-        }
-      }
       const ratio = await dimsRatioFor(it.key, fullPath, stat);
-      const entry = { key: it.key, name, dir: false, size: stat.size, mtime: ft.mtime, created: ft.created, addedAt: it.addedAt, missing: false, thumb };
+      const entry = { key: it.key, name, dir: false, size: stat.size, mtime: ft.mtime, created: ft.created, addedAt: it.addedAt, missing: false, thumb: null };
       if (ratio) entry.ratio = ratio;
       const lockInfo = await mediaVault.fileInfo(fullPath, { size: stat.size, mtimeMs: stat.mtimeMs }).catch(() => null);
       if (lockInfo && lockInfo.locked) {
@@ -2680,6 +2680,16 @@ app.get("/api/playlists/:id", async (req, res) => {
         if (lockInfo.header.createdMs > 0) entry.created = new Date(lockInfo.header.createdMs).toISOString();
         const real = await mediaVault.fileName(fullPath, { size: stat.size, mtimeMs: stat.mtimeMs }).catch(() => null);
         if (real) entry.displayName = real;
+      }
+      // Videos get their poster as `thumb` (media-relative key for /media/ URLs).
+      const shownName = entry.displayName || name;
+      const ext = String(shownName.split(".").pop() || "").toLowerCase();
+      if (shownName.includes(".") && ["mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "3gp", "flv", "ts", "m3u8"].includes(ext)) {
+        const posterName = (await posterIndexFor(path.dirname(fullPath))).get(posterStemOf(shownName).toLowerCase());
+        if (posterName) {
+          const dirPrefix = it.key.includes("/") ? it.key.slice(0, it.key.lastIndexOf("/")) : "";
+          entry.thumb = (dirPrefix ? `${dirPrefix}/` : "") + posterName;
+        }
       }
       enriched.push(entry);
     }
