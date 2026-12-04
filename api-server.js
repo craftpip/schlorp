@@ -7,7 +7,7 @@ const fs = require("fs/promises");
 const { run } = require("./scan-videos/index");
 const { buildBrowserFromLocalProfile } = require("./scan-videos/browser");
 const { scanSavedPage } = require("./scan-videos/scan-saved");
-const { posterIndexOf, sanitizeMoveKey, isInsideMedia, mediaRelOf, resolveMoveSource, findCompanionPosters, splitStacksByCoverage, stashMovedSlot, takeMovedSlot } = require("./scan-videos/media-move");
+const { sanitizeMoveKey, isInsideMedia, mediaRelOf, resolveMoveSource, findCompanionPosters, splitStacksByCoverage, stashMovedSlot, takeMovedSlot } = require("./scan-videos/media-move");
 const { loadAppConfig, normalizeAccountName, resolveAccountConfig, resolveProfileConfig, getStateFilePath, normalizeCdpUrl, ensureDefaultStateFiles } = require("./scan-videos/config");
 const { generatePosterThumbnail, selectPosterTargets, posterStemOf, isVideoFileName, POSTER_SIBLING_RE, posterStemOfName } = require("./scan-videos/download");
 const { WebSocketServer } = require("ws");
@@ -98,6 +98,7 @@ function isPanelProtected() {
 // --- Media encryption (plan 039) ---
 const mediaCrypto = require("./scan-videos/media-crypto");
 const { STACK_EXT, STACK_FILE_RE, adoptLegacyStackFile, isHiddenMetaName } = require("./scan-videos/legacy-names");
+const { createPosterIndex } = require("./scan-videos/poster-index");
 const { createMediaVault, safeStoredName } = require("./scan-videos/media-vault");
 const { createCompareStore, normRel: normCompareRel } = require("./scan-videos/media-compare");
 const mediaVault = createMediaVault({ mediaDir, rootDir, isProtected: isPanelProtected });
@@ -128,6 +129,7 @@ async function unlockVaultAfterLogin(kind, secret) {
     await mediaVault.unlock(kind, secret);
     console.log(`[vault] unlocked by ${kind} login`);
     void flushPendingPosters();
+    void warmPlaylistPosters();
   } catch (e) {
     console.error(`[vault] login could not unlock the vault: ${e.message}`);
   }
@@ -2325,6 +2327,7 @@ setInterval(() => {
   patternAuth.endAllSessions();
   mediaVault.lockNow();
   lockedThumbCache.clear();
+  playlistPosters.clear();
   lockedThumbBytes = 0;
   console.log(`[auth] logged out after ${mins} min idle${unlocked ? " (encrypted files locked)" : ""}`);
 }, 30000).unref();
@@ -2386,12 +2389,14 @@ app.post("/api/vault/unlock", async (req, res) => {
     }
     lastPanelActivity = Date.now();
     void flushPendingPosters();
+    void warmPlaylistPosters();
     res.json({ ok: true, ...vaultStatusFull() });
   } catch (e) { return vaultHttpError(res, e); }
 });
 app.post("/api/vault/lock", async (_req, res) => {
   mediaVault.lockNow();
   lockedThumbCache.clear();
+  playlistPosters.clear();
   lockedThumbBytes = 0;
   res.json({ ok: true, ...vaultStatusFull() });
 });
@@ -2640,34 +2645,48 @@ app.get("/api/playlists", async (_req, res) => {
     return res.json({ ok: true, playlists: data.playlists.map(playlistSummary) });
   } catch (e) { return res.status(500).json({ ok: false, error: e.message }); }
 });
+const PLAYLIST_VIDEO_EXT = new Set(["mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "3gp", "flv", "ts", "m3u8"]);
+// Posters of locked videos in playlists (see scan-videos/poster-index.js).
+const playlistPosters = createPosterIndex({
+  readdir: (dir) => fs.readdir(dir).catch(() => []),
+  dirMtime: (dir) => fs.stat(dir).then((st) => st.mtimeMs, () => null),
+  shownNameOf: async (full) => (mediaCrypto.isCodeName(path.basename(full)) ? mediaVault.fileName(full) : path.basename(full)),
+  onBuilt: (dir, pairs, files, ms) => console.log(`[playlists] posters paired in ${path.relative(mediaDir, dir) || "."}: ${pairs} of ${files} files, ${(ms / 1000).toFixed(1)}s`),
+});
+// Folders holding locked playlist items: indexed in the background after an
+// unlock, so playlists open with their posters ready.
+async function warmPlaylistPosters() {
+  try {
+    if (!mediaVault.status().unlocked) return;
+    const data = await withPlaylistFile(() => loadPlaylistsRaw());
+    const dirs = new Set();
+    for (const pl of data.playlists) {
+      for (const it of pl.items) {
+        const base = it.key.split("/").pop() || "";
+        if (mediaCrypto.isCodeName(base)) dirs.add(path.dirname(path.join(mediaDir, ...it.key.split("/").filter(Boolean))));
+      }
+    }
+    playlistPosters.warm(dirs);
+  } catch {}
+}
 app.get("/api/playlists/:id", async (req, res) => {
   try {
     const id = String(req.params.id || "").trim();
     const data = await withPlaylistFile(() => loadPlaylistsRaw());
     const pl = data.playlists.find((p) => p.id === id);
     if (!pl) return res.status(404).json({ ok: false, error: "playlist not found" });
+    // Posters of locked videos wait at most this long for a folder index;
+    // after that the reply says `postersPending` and the page asks again.
+    const posterDeadline = Date.now() + 800;
+    const unlocked = mediaVault.status().unlocked;
+    let postersPending = false;
     // Enrich items with file stats for Media playlist view
-    const enriched = [];
-    // Posters per folder, indexed once per request by the shown name: plain
-    // posters by disk name ("<stem>-poster.jpg"), hidden-name posters by the
-    // real name stored inside them (vault unlocked) — same rule as the grid.
-    const posterIndexes = new Map();
-    const posterIndexFor = (dirFull) => {
-      if (!posterIndexes.has(dirFull)) {
-        posterIndexes.set(dirFull, (async () => {
-          const names = await fs.readdir(dirFull).catch(() => []);
-          const shown = await mapLimit(names, 64, async (n) => (mediaCrypto.isCodeName(n) ? mediaVault.fileName(path.join(dirFull, n)).catch(() => null) : n));
-          return posterIndexOf(names, shown);
-        })());
-      }
-      return posterIndexes.get(dirFull);
-    };
-    for (const it of pl.items) {
+    const enriched = await mapLimit(pl.items, 16, async (it) => {
       const fullPath = path.join(mediaDir, ...it.key.split("/").filter(Boolean));
       const rel = path.relative(mediaDir, fullPath);
-      if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) { enriched.push({ key: it.key, addedAt: it.addedAt, missing: true }); continue; }
+      if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return { key: it.key, addedAt: it.addedAt, missing: true };
       const stat = await fs.stat(fullPath).catch(() => null);
-      if (!stat || !stat.isFile()) { enriched.push({ key: it.key, addedAt: it.addedAt, missing: true }); continue; }
+      if (!stat || !stat.isFile()) return { key: it.key, addedAt: it.addedAt, missing: true };
       const ft = fileEntryTimes(stat);
       const name = it.key.split("/").pop() || it.key;
       const ratio = await dimsRatioFor(it.key, fullPath, stat);
@@ -2683,17 +2702,30 @@ app.get("/api/playlists/:id", async (req, res) => {
       }
       // Videos get their poster as `thumb` (media-relative key for /media/ URLs).
       const shownName = entry.displayName || name;
-      const ext = String(shownName.split(".").pop() || "").toLowerCase();
-      if (shownName.includes(".") && ["mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "3gp", "flv", "ts", "m3u8"].includes(ext)) {
-        const posterName = (await posterIndexFor(path.dirname(fullPath))).get(posterStemOf(shownName).toLowerCase());
-        if (posterName) {
-          const dirPrefix = it.key.includes("/") ? it.key.slice(0, it.key.lastIndexOf("/")) : "";
-          entry.thumb = (dirPrefix ? `${dirPrefix}/` : "") + posterName;
-        }
+      const ext = shownName.includes(".") ? String(shownName.split(".").pop()).toLowerCase() : "";
+      if (!PLAYLIST_VIDEO_EXT.has(ext)) return entry;
+      const dirPrefix = it.key.includes("/") ? it.key.slice(0, it.key.lastIndexOf("/") + 1) : "";
+      if (entry.locked) {
+        // Hidden-name video: its poster has an unrelated code name.
+        if (!unlocked) return entry;
+        const pairs = await playlistPosters.get(path.dirname(fullPath), Math.max(0, posterDeadline - Date.now()));
+        if (!pairs) { postersPending = true; return entry; }
+        const poster = pairs.get(name);
+        if (poster) entry.thumb = dirPrefix + poster;
+        return entry;
       }
-      enriched.push(entry);
-    }
-    return res.json({ ok: true, playlist: { id: pl.id, name: pl.name, createdAt: pl.createdAt, updatedAt: pl.updatedAt, items: enriched } });
+      // Plain video: "<stem>-poster.<img>" next to it.
+      const stem = name.replace(/\.[^.]+$/, "");
+      for (const pext of ["jpg", "jpeg", "png", "webp", "avif", "gif"]) {
+        const candKey = `${dirPrefix}${stem}-poster.${pext}`;
+        const cstat = await fs.stat(path.join(mediaDir, ...candKey.split("/").filter(Boolean))).catch(() => null);
+        if (cstat && cstat.isFile()) { entry.thumb = candKey; break; }
+      }
+      return entry;
+    });
+    const out = { id: pl.id, name: pl.name, createdAt: pl.createdAt, updatedAt: pl.updatedAt, items: enriched };
+    if (postersPending) out.postersPending = true;
+    return res.json({ ok: true, playlist: out });
   } catch (e) { return res.status(500).json({ ok: false, error: e.message }); }
 });
 app.post("/api/playlists", async (req, res) => {

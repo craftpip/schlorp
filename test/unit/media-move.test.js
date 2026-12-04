@@ -268,3 +268,58 @@ test("posterIndexOf: when two posters share a stem, the first in sorted order wi
   const names = ["x-poster.png", "x-poster.jpg"];
   assert.equal(posterIndexOf(names, names).get("x"), "x-poster.jpg");
 });
+
+test("pairPosters: maps each file's disk name to its poster's disk name", () => {
+  const { pairPosters } = require("../../scan-videos/poster-index");
+  const pairs = pairPosters(
+    ["aaaa1111bbbb2222", "cccc3333dddd4444", "eeee5555ffff6666", "plain.mp4", "plain-poster.jpg", "gggg7777hhhh8888"],
+    ["Trip.mp4", "Trip-poster.jpg", "Lonely.mp4", "plain.mp4", "plain-poster.jpg", null]
+  );
+  assert.equal(pairs.get("aaaa1111bbbb2222"), "cccc3333dddd4444");
+  assert.equal(pairs.get("plain.mp4"), "plain-poster.jpg");
+  assert.equal(pairs.has("eeee5555ffff6666"), false);
+  assert.equal(pairs.has("cccc3333dddd4444"), false, "posters are not paired with themselves");
+  assert.equal(pairs.size, 2);
+});
+
+test("createPosterIndex: builds once, reuses until the folder changes, clear() drops it", async () => {
+  const { createPosterIndex } = require("../../scan-videos/poster-index");
+  let mtime = 1;
+  let reads = 0;
+  const files = { "/m/a": ["v1", "p1"] };
+  const real = { "/m/a/v1": "X.mp4", "/m/a/p1": "X-poster.jpg", "/m/a/v2": "Y.mp4", "/m/a/p2": "Y-poster.png" };
+  const idx = createPosterIndex({
+    readdir: async (d) => { reads++; return files[d] || []; },
+    dirMtime: async () => mtime,
+    shownNameOf: async (f) => real[f] || null,
+  });
+  assert.equal(await idx.peek("/m/a"), null, "first call starts a build and returns nothing");
+  let pairs = await idx.get("/m/a", 1000);
+  assert.equal(pairs.get("v1"), "p1");
+  await idx.get("/m/a", 1000);
+  assert.equal(reads, 1, "unchanged folder is not read again");
+  // Folder changes: stale pairs are served while a rebuild runs.
+  files["/m/a"] = ["v1", "p1", "v2", "p2"];
+  mtime = 2;
+  pairs = await idx.peek("/m/a");
+  assert.equal(pairs.get("v2"), undefined);
+  await new Promise((r) => setTimeout(r, 10));
+  pairs = await idx.peek("/m/a");
+  assert.equal(pairs.get("v2"), "p2");
+  idx.clear();
+  assert.equal(await idx.peek("/m/a"), null, "cleared on vault lock");
+});
+
+test("createPosterIndex: get() gives up after the wait and reports nothing yet", async () => {
+  const { createPosterIndex } = require("../../scan-videos/poster-index");
+  let release;
+  const idx = createPosterIndex({
+    readdir: () => new Promise((r) => { release = () => r(["v", "p"]); }),
+    dirMtime: async () => 1,
+    shownNameOf: async (f) => (f.endsWith("/v") ? "A.mp4" : "A-poster.jpg"),
+  });
+  assert.equal(await idx.get("/slow", 20), null);
+  release();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal((await idx.get("/slow", 0)).get("v"), "p");
+});

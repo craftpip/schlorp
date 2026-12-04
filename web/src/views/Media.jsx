@@ -892,10 +892,28 @@ export default function Media() {
   useEffect(() => {
     if (!activePlId) { setPlaylistDetail(null); setPlaylistLoading(false); return; }
     setPlaylistLoading(true);
-    fetch(`/api/playlists/${encodeURIComponent(activePlId)}`).then((r) => r.json()).then((j) => {
+    let cancelled = false;
+    let timer = null;
+    const url = `/api/playlists/${encodeURIComponent(activePlId)}`;
+    // Posters of encrypted videos are paired in the background on the server
+    // (`postersPending`): ask again until they are all in.
+    const followUp = (playlist, tries) => {
+      if (cancelled || !playlist || !playlist.postersPending || tries <= 0) return;
+      timer = setTimeout(() => {
+        fetch(url).then((r) => r.json()).then((j) => {
+          if (cancelled || !j.ok) return;
+          setPlaylistDetail(j.playlist);
+          followUp(j.playlist, tries - 1);
+        }).catch(() => {});
+      }, 2000);
+    };
+    fetch(url).then((r) => r.json()).then((j) => {
       if (!j.ok) throw new Error(j.error || "failed");
+      if (cancelled) return;
       setPlaylistDetail(j.playlist);
-    }).catch(() => setPlaylistDetail(null)).finally(() => setPlaylistLoading(false));
+      followUp(j.playlist, 90);
+    }).catch(() => { if (!cancelled) setPlaylistDetail(null); }).finally(() => { if (!cancelled) setPlaylistLoading(false); });
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, [activePlId]);
   // Keep detail in sync when playlists list updates (e.g. toggle via hover menu)
   useEffect(() => {
