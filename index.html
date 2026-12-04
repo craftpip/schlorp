@@ -60,6 +60,7 @@
   .nav-links a.ghost:nth-child(1){transform:rotate(-2deg)}
   .nav-links a.ghost:nth-child(2){transform:rotate(1.5deg)}
   .nav-links a.ghost:nth-child(3){transform:rotate(-1deg)}
+  .nav-links a.ghost:nth-child(4){transform:rotate(1deg)}
   .nav-links a.ghost:hover{transform:rotate(0deg) translateY(-1px);box-shadow:3px 4px 0 rgba(0,0,0,.45);background:rgba(255,255,255,.1);color:var(--text)}
   .nav-links a.cta{transform:rotate(1deg);border:2px solid rgba(255,255,255,.9);box-shadow:2px 2px 0 rgba(139,92,246,.7)}
   .nav-links a.cta:hover{transform:rotate(-1.5deg) translateY(-1px);box-shadow:3px 4px 0 rgba(236,72,153,.7)}
@@ -222,6 +223,9 @@
   .feat:nth-child(2) .feat-icon{background:linear-gradient(135deg,#ec4899,#f59e0b);box-shadow:0 6px 16px rgba(236,72,153,.35)}
   .feat:nth-child(3) .feat-icon{background:linear-gradient(135deg,#06b6d4,#6366f1);box-shadow:0 6px 16px rgba(6,182,212,.35)}
   .feat:nth-child(4) .feat-icon{background:linear-gradient(135deg,#84cc16,#10b981);box-shadow:0 6px 16px rgba(132,204,22,.3)}
+  .feat:nth-child(5) .feat-icon{background:linear-gradient(135deg,#f59e0b,#ef4444);box-shadow:0 6px 16px rgba(245,158,11,.3)}
+  .feat:nth-child(6) .feat-icon{background:linear-gradient(135deg,#8b5cf6,#ec4899);box-shadow:0 6px 16px rgba(139,92,246,.35)}
+  .new-badge{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:var(--lime);color:#0b0b12;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:2px}
   .feat-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
   .feat-chips span{font-family:var(--mono);font-size:10.5px;background:var(--surface-2);border:1px solid var(--border);padding:5px 9px;border-radius:999px;color:var(--muted)}
   .feat-chips span b{color:var(--lime);font-weight:700}
@@ -237,6 +241,16 @@
   .stealth-banner p b{color:var(--lime)}
   .stealth-banner .feat-chips{margin-top:0}
   .stealth-stamp{position:absolute;right:14px;top:20px;font-weight:800;font-size:11px;padding:6px 10px;border-radius:999px;background:var(--lime);color:#0b0b12;transform:rotate(6deg);box-shadow:0 6px 18px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.9);animation:stampWob 2.4s ease-in-out infinite}
+  .vault-banner{background:linear-gradient(135deg,rgba(236,72,153,.08),rgba(99,102,241,.1));border:1px solid rgba(165,180,252,.35);transform:rotate(.3deg)}
+  .vault-banner::before{background:repeating-linear-gradient(45deg,#a5b4fc 0 14px,#0b0b12 14px 28px);opacity:.7}
+  .vault-banner .stealth-icon{background:linear-gradient(135deg,#6366f1,#ec4899);color:#fff;box-shadow:0 6px 16px rgba(99,102,241,.4)}
+  .vault-banner .stealth-kicker{color:#a5b4fc}
+  .vault-banner p b{color:#f9a8d4}
+  .vault-banner .stealth-stamp{background:#a5b4fc}
+  .vault-demo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:11.5px;margin:2px 0 12px}
+  .vault-demo span{background:#0f0f18;border:1px solid #1f1f33;padding:5px 9px;border-radius:8px;color:#cbd5e1}
+  .vault-demo span.code-name{color:#a5b4fc}
+  .vault-demo i{color:var(--faint)}
   @media(max-width:640px){.stealth-banner{flex-direction:column}.stealth-stamp{position:static;align-self:flex-start;transform:rotate(-2deg);margin-bottom:4px}}
 
   footer{max-width:1100px;margin:0 auto;padding:18px 20px 32px;color:var(--faint);font-size:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,.06)}
@@ -324,18 +338,19 @@
   <button class="nav-toggle" id="nav-toggle" aria-label="Menu" aria-expanded="false"><i class="bi bi-list"></i></button>
   <div class="nav-links" id="nav-links">
     <a class="ghost" href="#features"><i class="bi bi-stars"></i> features</a>
+    <a class="ghost" href="#encryption"><i class="bi bi-lock-fill"></i> vault</a>
     <a class="ghost" href="#install"><i class="bi bi-terminal"></i> install</a>
-    <a class="ghost" href="https://github.com" target="_blank" rel="noopener"><i class="bi bi-github"></i> github</a>
+    <a class="ghost" href="https://github.com/craftpip/schlorp" target="_blank" rel="noopener"><i class="bi bi-github"></i> github</a>
     <a class="cta" href="#install">get started <i class="bi bi-arrow-right"></i></a>
   </div>
 </nav>
 
 <header class="hero">
   <div>
-    <div class="eyebrow"><i class="bi bi-stars"></i> stealth browser goes brrr <em>since 2026</em></div>
+    <div class="eyebrow"><i class="bi bi-stars"></i> stealth browser goes brrr <em>now with a vault 🔒</em></div>
     <h1>
-      <span class="wiggle">yoink</span> videos<br>
-      <span class="grad scribble">of all your funny cat videos.</span>
+        <span class="wiggle">yoink</span><br>
+        <span class="grad scribble">all your funny cat videos.</span>
     </h1>
     <p>
       <strong>Schlorp Machine</strong> is a tiny Node CLI + sneaky CloakBrowser that visits pages and <strong>yoinks the good bits</strong> — if it plays video, the worm can probably schlorp it ;) wink wink. HLS/DASH? <strong>ffmpeg muxes it</strong>. you click, it <em>schlorps</em>. enjoyyy ✨
@@ -347,6 +362,7 @@
     <div class="hero-meta">
       <span class="pill"><i class="bi bi-shield-check" style="color:#6366f1"></i> CloakBrowser stealth</span>
       <span class="pill"><i class="bi bi-film" style="color:#ec4899"></i> ffmpeg mux</span>
+      <span class="pill"><i class="bi bi-lock-fill" style="color:#bef264"></i> encrypted on disk</span>
       <span class="pill"><i class="bi bi-globe"></i> any video site ;)</span>
       <span class="pill"><i class="bi bi-emoji-wink"></i> you know the ones</span>
       <span class="pill"><i class="bi bi-play-circle"></i> if it plays, it stays</span>
@@ -394,6 +410,8 @@
   <span>•</span><span><i class="bi bi-stars"></i> six sevennn</span>
   <span>•</span><span><i class="bi bi-megaphone"></i> yoink videos, YEAHHHH</span>
   <span>•</span><span>🐱 definitely just cat videos</span>
+  <span>•</span><span><i class="bi bi-lock-fill"></i> encrypted at rest</span>
+  <span>•</span><span>names? what names</span>
   <span>•</span><span>yoink responsibly</span>
   <span>•</span><span><i class="bi bi-lightning-charge-fill"></i> stealthy puppeteer</span>
   <span>•</span><span>enjoyyy</span>
@@ -403,6 +421,8 @@
   <span>•</span><span><i class="bi bi-stars"></i> six sevennn</span>
   <span>•</span><span><i class="bi bi-megaphone"></i> yoink videos, YEAHHHH</span>
   <span>•</span><span>🐱 definitely just cat videos</span>
+  <span>•</span><span><i class="bi bi-lock-fill"></i> encrypted at rest</span>
+  <span>•</span><span>names? what names</span>
 </div></div>
 
 <section class="section" id="install">
@@ -417,7 +437,7 @@
     </div>
   </div>
 
-  <div class="method-toggle" role="tablist" aria-label="install method">
+  <div class="method-toggle" id="install-method-toggle" role="tablist" aria-label="install method">
     <button type="button" data-method="docker" role="tab"><i class="bi bi-box-seam"></i> docker</button>
     <button type="button" data-method="node" role="tab"><i class="bi bi-node-plus"></i> node</button>
   </div>
@@ -426,42 +446,62 @@
       <span class="method-tag docker"><i class="bi bi-box-seam"></i> method A · docker</span>
       <h3>the lazy way (recommended)</h3>
       <p>one command and the whole circus moves in: API + UI + stealth browser + VNC. batteries included.</p>
-      <div class="mini-label"><i class="bi bi-arrow-down-circle"></i> clone it first (no way around this one)</div>
-      <div class="code" id="code-docker-1"><span class="c"># grab the repo, then start the machine</span>
-<b>git clone</b> https://github.com/your/schlorp-machine.git
-<b>cd</b> schlorp-machine && <b>docker compose up --build -d</b>
-<span class="c"># → API + UI at http://localhost:6767</span>
+      <div class="mini-label"><i class="bi bi-arrow-down-circle"></i> get the code — pick one</div>
+      <div class="method-toggle" role="tablist" aria-label="get the code" data-code-scope="docker">
+        <button type="button" data-opt="git" role="tab" class="active"><i class="bi bi-git"></i> git clone</button>
+        <button type="button" data-opt="zip" role="tab"><i class="bi bi-file-earmark-zip"></i> download zip</button>
+      </div>
+      <div class="code" id="code-docker-1" data-code-block="docker" data-opt="git"><span class="c"># clone it, then start the machine</span>
+<b>git clone</b> https://github.com/craftpip/schlorp
+<b>cd</b> schlorp && <b>docker compose up --build -d</b>
+<span class="c"># → API + UI at http://localhost:6768</span>
 <button class="copy" data-copy="code-docker-1" aria-label="copy"><i class="bi bi-copy"></i></button></div>
-      <div class="mini-label"><i class="bi bi-terminal"></i> yoink from terminal (docker exec)</div>
-      <div class="code" id="code-docker-2"><span class="c"># container is named xdl — single or many</span>
-<b>docker exec</b> xdl node scan-videos.js https://example.com/video-page
-
-<span class="c"># smol file pls</span>
-<b>docker exec</b> xdl node scan-videos.js --max-quality 720 https://...
-<button class="copy" data-copy="code-docker-2" aria-label="copy"><i class="bi bi-copy"></i></button></div>
-      <div class="hint"><i class="bi bi-broadcast"></i> logs: <b style="font-family:var(--mono);color:var(--text)">docker logs -f xdl</b> · VNC at <b style="font-family:var(--mono);color:#a5b4fc">:6778/vnc.html</b></div>
+      <div class="method-hidden" data-code-block="docker" data-opt="zip" style="margin-bottom:10px">
+        <a class="btn btn-primary" href="https://github.com/craftpip/schlorp/archive/refs/heads/main.zip" download><i class="bi bi-github"></i> download zip from github</a>
+      </div>
+      <div class="code method-hidden" id="code-docker-1zip" data-code-block="docker" data-opt="zip"><span class="c"># unzip it, then start the machine</span>
+<b>cd</b> schlorp-main && <b>docker compose up --build -d</b>
+<span class="c"># → API + UI at http://localhost:6768</span>
+<button class="copy" data-copy="code-docker-1zip" aria-label="copy"><i class="bi bi-copy"></i></button></div>
+      <div class="hint"><i class="bi bi-emoji-smile"></i> then open <b style="font-family:var(--mono);color:var(--text)">http://localhost:6768</b> and yoink from the dashboard — paste links, no terminal needed. terminal way lives in the README.</div>
+      <div class="hint"><i class="bi bi-broadcast"></i> logs: <b style="font-family:var(--mono);color:var(--text)">docker logs -f schlorp</b> · VNC at <b style="font-family:var(--mono);color:#a5b4fc">:6780/vnc.html</b></div>
     </div>
 
     <div class="step method-hidden" id="method-node" role="tabpanel">
       <span class="method-tag node"><i class="bi bi-node-plus"></i> method B · node</span>
       <h3>the hands-on way</h3>
       <p>raw & manual. clone it, npm it, start it. for tinkerers who like touching the worm directly.</p>
-      <div class="mini-label"><i class="bi bi-arrow-up-circle"></i> install, all the way to npm start</div>
-      <div class="code" id="code-node-1"><span class="c"># clone & install — that's it</span>
-<b>git clone</b> https://github.com/your/schlorp-machine.git
-<b>cd</b> schlorp-machine && <b>npm install</b>
+      <div class="mini-label"><i class="bi bi-arrow-up-circle"></i> get the code — pick one</div>
+      <div class="method-toggle" role="tablist" aria-label="get the code" data-code-scope="node">
+        <button type="button" data-opt="git" role="tab" class="active"><i class="bi bi-git"></i> git clone</button>
+        <button type="button" data-opt="zip" role="tab"><i class="bi bi-file-earmark-zip"></i> download zip</button>
+      </div>
+      <div class="code" id="code-node-1" data-code-block="node" data-opt="git"><span class="c"># clone & install — that's it</span>
+<b>git clone</b> https://github.com/craftpip/schlorp
+<b>cd</b> schlorp && <b>npm install</b>
 <span class="c"># ffmpeg check (for HLS/DASH)</span>
 ffmpeg -version | head -n 1
 
 <span class="c"># start API + UI → http://localhost:6767</span>
 <b>npm start</b>
 <button class="copy" data-copy="code-node-1" aria-label="copy"><i class="bi bi-copy"></i></button></div>
+      <div class="method-hidden" data-code-block="node" data-opt="zip" style="margin-bottom:10px">
+        <a class="btn btn-primary" href="https://github.com/craftpip/schlorp/archive/refs/heads/main.zip" download><i class="bi bi-github"></i> download zip from github</a>
+      </div>
+      <div class="code method-hidden" id="code-node-1zip" data-code-block="node" data-opt="zip"><span class="c"># unzip it, then install</span>
+<b>cd</b> schlorp-main && <b>npm install</b>
+<span class="c"># ffmpeg check (for HLS/DASH)</span>
+ffmpeg -version | head -n 1
+
+<span class="c"># start API + UI → http://localhost:6767</span>
+<b>npm start</b>
+<button class="copy" data-copy="code-node-1zip" aria-label="copy"><i class="bi bi-copy"></i></button></div>
       <div class="mini-label"><i class="bi bi-terminal"></i> yoink from terminal (node)</div>
       <div class="code" id="code-node-2"><span class="c"># single or many — saves to ./media</span>
-<b>node</b> scan-videos.js https://example.com/video-page
+<b>node</b> schlorp-cli https://example.com/video-page
 
 <span class="c"># just print links, don't download</span>
-<b>node</b> scan-videos.js --link-only https://...
+<b>node</b> schlorp-cli --link-only https://...
 <button class="copy" data-copy="code-node-2" aria-label="copy"><i class="bi bi-copy"></i></button></div>
       <div class="hint"><i class="bi bi-folder2"></i> files land in <b style="color:var(--lime);font-family:var(--mono)">./media</b> — tidy.</div>
     </div>
@@ -476,7 +516,7 @@ ffmpeg -version | head -n 1
       </div>
     </div>
     <div class="step" style="padding:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-      <span style="font-family:var(--mono);font-size:11px;color:var(--muted)"><i class="bi bi-info-circle"></i> still stuck? check <b style="color:var(--text)">README.md</b> for timeouts & env vars</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--muted)"><i class="bi bi-info-circle"></i> still stuck? check <a href="https://github.com/craftpip/schlorp/blob/main/README.md" target="_blank" rel="noopener" style="color:var(--text);font-weight:700">README.md</a> for timeouts & env vars</span>
       <a href="#" class="btn btn-ghost" style="padding:8px 12px;font-size:12px" onclick="event.preventDefault();window.scrollTo({top:0,behavior:'smooth'})"><i class="bi bi-arrow-up"></i> back to top</a>
     </div>
   </div>
@@ -487,7 +527,7 @@ ffmpeg -version | head -n 1
     <div>
       <div class="eyebrow" style="margin-bottom:10px"><i class="bi bi-stars"></i> features — the machine's talents</div>
       <h2>does what it says on the tin. <em>and then some.</em></h2>
-      <p>four tricks, full dignity — plus one classified bonus below. this is what the worm does all day while you touch grass.</p>
+      <p>six tricks, full dignity — plus two classified bonuses below (one of them is a whole vault). this is what the worm does all day while you touch grass.</p>
     </div>
   </div>
   <div class="feats">
@@ -506,14 +546,26 @@ ffmpeg -version | head -n 1
     <div class="step feat">
       <div class="feat-icon"><i class="bi bi-controller"></i></div>
       <h3>single-hand screening room</h3>
-      <p>the full spread of video controls: play, seek, speed, mute — all of it. plus complete control with <b style="color:var(--lime)">just 1 hand</b> via keyboard, because the other one's holding snacks. obviously.</p>
-      <div class="feat-chips"><span><b>space</b> play/pause</span><span><b>WASD</b> seek</span><span><b>M</b> mute</span><span><b>&lt;&gt;</b> speed</span></div>
+      <p>the full spread of video controls: play, seek, speed, mute — all of it. plus complete control with <b style="color:var(--lime)">just 1 hand</b> via keyboard, because the other one's holding snacks. obviously. WASD now drives the whole app too — grid, menus, viewer — so the mouse can retire.</p>
+      <div class="feat-chips"><span><b>space</b> play/pause</span><span><b>WASD</b> seek + navigate</span><span><b>M</b> mute</span><span><b>&lt;&gt;</b> speed</span></div>
     </div>
     <div class="step feat">
       <div class="feat-icon"><i class="bi bi-palette"></i></div>
       <h3>your hoard, your rules</h3>
-      <p>playlists, folders, per-account profiles — sort it, name it, hoard it your way. your /media, your rules, your beautiful mess. no judgment from the worm.</p>
-      <div class="feat-chips"><span><b>playlists</b></span><span>per-folder routing</span><span>multi-account</span></div>
+      <p>playlists, stacks, folders, per-account profiles — sort it, pile it, name it, hoard it your way. your /media, your rules, your beautiful mess. no judgment from the worm.</p>
+      <div class="feat-chips"><span><b>playlists</b></span><span>stacks</span><span>custom order</span><span>multi-account</span></div>
+    </div>
+    <div class="step feat">
+      <div class="feat-icon"><i class="bi bi-camera-reels"></i></div>
+      <h3>steady cam, zoom zoom <span class="new-badge">new</span></h3>
+      <p>shaky footage? tap the thing you care about and the viewer locks on, holding it steady while the rest of the frame wobbles around it. double-tap to zoom through 4 levels on photos <i>and</i> videos, pinch, pan, lock the zoom per file. swipe the edge for next, scrub along the bottom. photos get a slideshow with a timer.</p>
+      <div class="feat-chips"><span><b>subject tracking</b></span><span>double-tap zoom</span><span>zoom lock</span><span>slideshow</span></div>
+    </div>
+    <div class="step feat">
+      <div class="feat-icon"><i class="bi bi-cloud-arrow-up"></i></div>
+      <h3>drag it, drop it, compare it <span class="new-badge">new</span></h3>
+      <p>drop files from your computer straight onto a folder to upload them — or drag stuff between folders to move it. name already taken? it asks instead of clobbering. drag one photo onto another for a before/after slider. one click in settings pulls the latest worm, no terminal.</p>
+      <div class="feat-chips"><span><b>drag &amp; drop upload</b></span><span>move to folder</span><span>before/after slider</span><span>in-app updates</span></div>
     </div>
   </div>
   <div class="stealth-banner">
@@ -525,6 +577,18 @@ ffmpeg -version | head -n 1
       <p>password lock on? the whole app cosplays as a boring todo list — just groceries in here, officer. urls carry no names, sessions leave no residue. <b>ctrl+shift+L</b> is the secret knock, and the panic button vaporizes you mid-snoop.</p>
       <div class="feat-chips"><span><b>ctrl+shift+L</b> secret login</span><span><b>esc+`</b> panic button</span><span>todo disguise</span></div>
       <div style="margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--faint)">p.s. this is definitely not a <span class="redact">████</span> machine. nope. never was. the worm was never here. 🫡</div>
+    </div>
+  </div>
+  <div class="stealth-banner vault-banner" id="encryption">
+    <span class="stealth-stamp">locked 🔐</span>
+    <div class="stealth-icon"><i class="bi bi-safe2-fill"></i></div>
+    <div style="flex:1;min-width:0">
+      <div class="stealth-kicker">new · media encryption</div>
+      <h3>the vault: your hoard, encrypted</h3>
+      <p>flip on encryption and every file gets locked on disk with <b>AES-256</b> — each with its own random key, sealed to your vault. the names vanish too: no title, no extension, no clues. new downloads and uploads are locked the moment they land.</p>
+      <div class="vault-demo"><span>cat-compilation-47.mp4</span><i class="bi bi-arrow-right"></i><span class="code-name">k7q2m9x4c8v1b3n6</span></div>
+      <p>log in with your <b>password</b> or a <b>5×5 pattern</b> and the worm decrypts on the fly while you watch — seeking, thumbnails, playlists, all of it. walk away and it <b>logs out after idle</b> and forgets the key. drive gets stolen? congrats to them on many gigabytes of very expensive noise. move the drive to a new machine and the setup wizard unlocks it with the drive's own password.</p>
+      <div class="feat-chips"><span><b>AES-256</b> per file</span><span>hidden file names</span><span>password or pattern</span><span>log out after idle</span><span>plays straight from encrypted</span><span>works across drives</span></div>
     </div>
   </div>
 </section>
@@ -540,6 +604,7 @@ ffmpeg -version | head -n 1
           <div class="enjoy-item"><i class="bi bi-magic"></i><div><b>auto-capture goes sniff sniff</b><small>polls DOM + network until media settles — then yoink.</small></div></div>
           <div class="enjoy-item"><i class="bi bi-music-note-beamed"></i><div><b>audio? we got audio.</b><small>detects dash_lna silent video → fetches companion audio → ffmpeg mux → 🎧</small></div></div>
           <div class="enjoy-item"><i class="bi bi-infinity"></i><div><b>queue it & forget it</b><small>paste 20 urls, set a gap (e.g. 5m–12m), go touch grass. worm works.</small></div></div>
+          <div class="enjoy-item"><i class="bi bi-lock-fill"></i><div><b>locked by default</b><small>new downloads land encrypted with hidden names. only your login opens them.</small></div></div>
         </div>
       </div>
       <div class="doodle">
@@ -565,7 +630,7 @@ ffmpeg -version | head -n 1
 
 <footer>
   <div style="display:flex;align-items:center;gap:10px">
-    <img src="logo.png" height="28" alt="schlorp logo" style="border-radius:8px" />
+    <img src="logo.png" height="28" alt="schlorp logo" style="border-radius:8px; transform: translateY(-3px)" />
     <span><b style="font-family:var(--display);color:var(--text)">schlorp machine</b> — feed it links. enjoyyy.</span>
   </div>
   <div style="display:flex;gap:14px;flex-wrap:wrap">
@@ -680,17 +745,35 @@ ffmpeg -version | head -n 1
     const m = name === 'node' ? 'node' : 'docker';
     document.getElementById('method-docker')?.classList.toggle('method-hidden', m !== 'docker');
     document.getElementById('method-node')?.classList.toggle('method-hidden', m !== 'node');
-    document.querySelectorAll('.method-toggle button').forEach(b=>b.classList.toggle('active', b.dataset.method === m));
+    document.querySelectorAll('#install-method-toggle button').forEach(b=>b.classList.toggle('active', b.dataset.method === m));
     if(push !== false){
       try{ history.replaceState(null,'', m === 'node' ? '#node-install' : '#docker-install'); }catch{}
     }
   }
-  document.querySelectorAll('.method-toggle button').forEach(b=>b.addEventListener('click',()=>selectInstallMethod(b.dataset.method)));
+  document.querySelectorAll('#install-method-toggle button').forEach(b=>b.addEventListener('click',()=>selectInstallMethod(b.dataset.method)));
   function methodFromHash(){ return location.hash === '#node-install' ? 'node' : 'docker'; }
   window.addEventListener('hashchange',()=>{
     if(location.hash === '#node-install' || location.hash === '#docker-install') selectInstallMethod(methodFromHash(), false);
   });
   selectInstallMethod(methodFromHash(), false);
+
+  // get-the-code tabs — git clone vs download zip, per install method (persists via localStorage)
+  function selectCodeOption(scope, opt){
+    document.querySelectorAll('[data-code-scope="' + scope + '"] button').forEach(b=>b.classList.toggle('active', b.getAttribute('data-opt') === opt));
+    document.querySelectorAll('[data-code-block="' + scope + '"]').forEach(bl=>{
+      bl.classList.toggle('method-hidden', bl.getAttribute('data-opt') !== opt);
+    });
+    try{ localStorage.setItem('schlorp-code-' + scope, opt); }catch{}
+  }
+  document.querySelectorAll('[data-code-scope]').forEach(scopeEl=>{
+    const scope = scopeEl.getAttribute('data-code-scope');
+    scopeEl.querySelectorAll('button').forEach(btn=>{
+      btn.addEventListener('click', ()=>selectCodeOption(scope, btn.getAttribute('data-opt')));
+    });
+    let saved = null;
+    try{ saved = localStorage.getItem('schlorp-code-' + scope); }catch{}
+    selectCodeOption(scope, saved === 'zip' ? 'zip' : 'git');
+  });
 
   // navbar: transparent at top, bg once scrolled (no radius, no borders)
   const navEl = document.querySelector('.nav');
