@@ -83,7 +83,7 @@ async function pumpUploads() {
         xhr.open("POST", `/api/media/upload?${qs.toString()}`);
         xhr.setRequestHeader("Content-Type", "application/octet-stream");
         // Actions need the session header (cookie alone is refused: CSRF).
-        try { const st = localStorage.getItem("xdl_session_token"); if (st) xhr.setRequestHeader("x-xdl-session", st); } catch {}
+        try { const st = localStorage.getItem("schlorp_session_token"); if (st) xhr.setRequestHeader("x-schlorp-session", st); } catch {}
         xhr.upload.onprogress = (e) => { if (e.lengthComputable) patchUpload(next.id, { loaded: e.loaded }); };
         xhr.onload = () => {
           let j = null;
@@ -430,7 +430,7 @@ export function VaultLockedBanner({ tasks }) {
     // Fresh install on an encrypted drive, wizard skipped: nothing to type
     // here — the restore happens in the welcome wizard.
     const reopen = () => {
-      try { localStorage.removeItem("xdl_setup_skipped"); } catch {}
+      try { localStorage.removeItem("schlorp_setup_skipped"); } catch {}
       window.location.reload();
     };
     return (

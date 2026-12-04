@@ -1,6 +1,6 @@
 # 025 — Media page: "Stacks" type filter (show only current stacks in the gallery)
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`).
 > Date: 2026-09-19. Status: **Done**.
 > Scope: add a **Stacks** chip to the type filter bar (`All · Img · Vid · GIF → + Stacks`). When active, the gallery shows **only the files that belong to a current stack** in this folder; non-stack files are hidden. Stack members still collapse into pile cells (existing gridVisible machinery) so the "current stacks" appear as stacks. No backend/API change, no list-view semantic change, no `StacksContext.jsx` change.
 

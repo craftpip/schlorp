@@ -1,6 +1,6 @@
 # 027 — File viewer: rotate media 90° (per-file, persisted)
 
-> Project: **xdl** — web UI (`web/src/`, React). Core change is `web/src/components/FileViewer.jsx`.
+> Project: **schlorp** — web UI (`web/src/`, React). Core change is `web/src/components/FileViewer.jsx`.
 > Date: 2026-09-21. Status: **Planned**.
 > Scope: add a **Rotate** button in the file viewer that rotates the displayed image/video 90° clockwise per click (cycling 0 → 90 → 180 → 270 → 0). The rotation is a **display-only** CSS transform — file bytes are never touched. The angle is **persisted per file** in `localStorage` (keyed by media-relative file path), so a file stays rotated across navigation, closing/reopening the viewer, and browser restarts. Pure frontend — no API changes.
 
@@ -44,7 +44,7 @@ Scope is the React file viewer only. The legacy `index.html` UI and `api-server.
 
 ### 2.3 Persistence (per file)
 
-- Storage: one `localStorage` key `xdl_viewer_rotations` holding a JSON map `{ "<media-relative path>": <degrees> }`.
+- Storage: one `localStorage` key `schlorp_viewer_rotations` holding a JSON map `{ "<media-relative path>": <degrees> }`.
 - Key = `filePathEff` (the same string parents pass as `filePath` / `file.filePath`, e.g. `folder/name.mp4`), which is stable across sessions. If `filePathEff` is empty (viewer opened from a bare URL with no file), rotation is applied to the session only and nothing is persisted.
 - **Read**: when a new file loads (the existing reset effect on `loadedUrl`, `FileViewer.jsx:137`), `rotate` is initialized from the map.
 - **Write**: a `useEffect` on `[rotate, filePathEff]` persists the new angle. A stored `0°` entry is **pruned** from the map (not stored) so the map doesn't grow with default values.
@@ -62,7 +62,7 @@ Scope is the React file viewer only. The legacy `index.html` UI and `api-server.
 ### 3.1 Persistence helpers (module scope, above the component)
 
 ```js
-const ROT_STORE_KEY = "xdl_viewer_rotations"; // JSON map: media-relative filePath -> degrees (90|180|270)
+const ROT_STORE_KEY = "schlorp_viewer_rotations"; // JSON map: media-relative filePath -> degrees (90|180|270)
 function readFileRotation(fp) {
   if (!fp) return 0;
   try {
@@ -155,7 +155,7 @@ No API, no test files, no legacy `index.html`, no `ShortcutsHelp.jsx` (no new sh
 
 ### 4.1 Per-file persistence
 
-User-confirmed choice (2026-09-21): each file remembers its own rotation, keyed by media-relative `filePath` in `localStorage` (`xdl_viewer_rotations` map). Not a global viewer pref like `xdl_viewer_rate`/`xdl_viewer_muted`. Rotating one file never affects another.
+User-confirmed choice (2026-09-21): each file remembers its own rotation, keyed by media-relative `filePath` in `localStorage` (`schlorp_viewer_rotations` map). Not a global viewer pref like `schlorp_viewer_rate`/`schlorp_viewer_muted`. Rotating one file never affects another.
 
 ### 4.2 Single 90° clockwise button
 
@@ -199,10 +199,10 @@ Manual (app served against the API, e.g. `web` dev proxying to `:6767`):
 
 - Open an image → **Rotate** (or press **⇧R**) → turns 90°; again → 180°, 270°, back to 0°. Tooltip shows the current angle. Plain `r` still cycles end mode.
 - Navigate **Next/Prev** away and back to the same file → its angle is restored; a different file shows its own angle (or no rotation).
-- Close the viewer (q/Esc) and reopen the same file → still rotated. **Hard-reload the app** → still rotated (`xdl_viewer_rotations` in DevTools Application → Local Storage).
+- Close the viewer (q/Esc) and reopen the same file → still rotated. **Hard-reload the app** → still rotated (`schlorp_viewer_rotations` in DevTools Application → Local Storage).
 - Rotate a **video** → works identically; playback, seek, mute, rate, fullscreen all unaffected.
 - Zoom in (wheel), then rotate → element stays centered, pan still works (axes not counter-rotated — expected, §4.3).
-- Rotate an image, then **delete** it → `xdl_viewer_rotations` no longer contains that path.
+- Rotate an image, then **delete** it → `schlorp_viewer_rotations` no longer contains that path.
 - Open an **audio** file → no Rotate button shown; unknown-format file → none.
-- `localStorage` tamper test: set `xdl_viewer_rotations` to garbage / an angle like `45` → file opens at 0°, no crash.
+- `localStorage` tamper test: set `schlorp_viewer_rotations` to garbage / an angle like `45` → file opens at 0°, no crash.
 ```

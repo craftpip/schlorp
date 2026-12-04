@@ -113,7 +113,7 @@ Reuse `sanitizeFileToken` for `filePrefix` (title or `youtube-<id>`).
 - `yt-dlp` outdated vs YouTube player → pin + periodic `yt-dlp -U`; error surfaces as `failedTargets` reason, not hang (timeout = `FFMPEG_TIMEOUT_MS`).
 - Age-restricted / login-walled → needs profile cookies; reuse `page.cookies()` → `--add-header Cookie:`; else fail with `Login required` reason.
 - Playlist URL with `list=` → force `--no-playlist` (single video only).
-- Binary missing in CI/Docker cache → `hasYtDlp()` gate; tests stub `downloadYoutube` (same `XDL_LIVE=1` gate as browser/ffmpeg tests).
+- Binary missing in CI/Docker cache → `hasYtDlp()` gate; tests stub `downloadYoutube` (same `SCHLORP_LIVE=1` gate as browser/ffmpeg tests).
 - Two test-only hooks stay untouched: `QUEUE_STUB_RUNNER=1`, `require.main === module` guard.
 
 ## 7. Verification

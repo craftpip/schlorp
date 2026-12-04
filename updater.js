@@ -36,6 +36,7 @@ const https = require("https");
 const zlib = require("zlib");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
+const { adoptLegacyFileSync } = require("./scan-videos/legacy-names");
 
 const ROOT = __dirname;
 const USER_AGENT = "schlorp-updater";
@@ -43,7 +44,7 @@ const REQUEST_TIMEOUT_MS = 60000;
 const GIT_TIMEOUT_MS = 300000;
 const MAX_ZIP_BYTES = 512 * 1024 * 1024;
 const MAX_DIRTY_REPORTED = 100;
-const BASELINE_FILE = ".xdl-update-baseline.json";
+const BASELINE_FILE = ".schlorp-update-baseline.json";
 
 // Never written, never removed.
 const LOCKED_PATHS = [".env", ".git", "node_modules", "media", BASELINE_FILE, "updater.js"];
@@ -210,7 +211,7 @@ function indexWorktreeChanges(gitDir, entries) {
 // ---- baseline manifest (stands in for git's HEAD/index after a zip update) ----
 
 function baselineFile() {
-  return path.join(ROOT, BASELINE_FILE);
+  return adoptLegacyFileSync(ROOT, BASELINE_FILE);
 }
 
 function readBaseline() {

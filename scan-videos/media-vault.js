@@ -1,7 +1,7 @@
 // Server-side media vault state (plan 039, v3: password or pattern slots).
 //
 // - A random key pair is generated once at setup and stored with the media
-//   (`.xdl-vault.json`), its private half sealed by the panel password and,
+//   (`.schlorp-vault.json`), its private half sealed by the panel password and,
 //   optionally, the 5x5 pattern. Neither secret is ever stored.
 // - The private key lives in memory only between unlock (login or the unlock
 //   bar) and lock/idle auto-lock/restart.
@@ -16,7 +16,8 @@ const path = require("path");
 const nodeCrypto = require("crypto");
 const mc = require("./media-crypto");
 
-const VAULT_NAME = ".xdl-vault.json";
+const VAULT_NAME = ".schlorp-vault.json";
+const { adoptLegacyFile, adoptLegacyFileSync } = require("./legacy-names");
 
 function httpError(status, message, code) {
   return Object.assign(new Error(message), { status, code });
@@ -24,7 +25,7 @@ function httpError(status, message, code) {
 
 function createMediaVault({ mediaDir, rootDir, isProtected, scryptParams = null }) {
   const vaultFile = path.join(mediaDir, VAULT_NAME);
-  const createdFile = path.join(rootDir, ".xdl-created.json");
+  const createdFile = adoptLegacyFileSync(rootDir, ".schlorp-created.json");
   let vault = null;
   let publicKey = null;
   // Turn-on check in progress: { files, dirs, startedAt } or null.
@@ -62,7 +63,7 @@ function createMediaVault({ mediaDir, rootDir, isProtected, scryptParams = null 
     const tryDir = async (dir) => {
       let v = null;
       try {
-        v = await mc.readVaultFile(path.join(dir, VAULT_NAME));
+        v = await mc.readVaultFile(await adoptLegacyFile(dir, VAULT_NAME));
       } catch (e) {
         unreadable.push({ dir, error: e.message });
         return;
@@ -113,7 +114,7 @@ function createMediaVault({ mediaDir, rootDir, isProtected, scryptParams = null 
   async function canWriteCopy(dir, v) {
     let existing;
     try {
-      existing = await mc.readVaultFile(path.join(dir, VAULT_NAME));
+      existing = await mc.readVaultFile(await adoptLegacyFile(dir, VAULT_NAME));
     } catch (e) {
       return `unreadable key file in ${path.relative(mediaDir, dir) || "media"} (${e.message}) — left untouched`;
     }

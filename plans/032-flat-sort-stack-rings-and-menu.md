@@ -1,6 +1,6 @@
 # 032 — Flat sorts (Name/Size/Time): keep stack color ring + stack context-menu actions, no piles
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`, `web/src/components/MediaContextMenu.jsx`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`, `web/src/components/MediaContextMenu.jsx`).
 > Date: 2026-09-22. Status: **Proposed**.
 > Amends: Plan 023 (stacks gallery-only) — keeps §3.1 pile gating, revises §3.2 ring gating + §3.4 menu gating.
 > No backend/API change, no list view change, no drag/reorder change.
@@ -32,7 +32,7 @@ Split Plan 023's single `stacksActive` flag into two concerns:
 1. **Pile grouping** — Gallery-only (unchanged: `sort === "custom"`).
 2. **Stack membership hint + file-level stack actions** — all grid sorts (new): ring + create/add/remove via context menu work in Name/Size/Time too.
 
-Single tiles in flat sorts are display-only w.r.t. stacking: they show *where* they belong, and the menu mutates the underlying `.xdlstack` files, but the grid never collapses them into piles.
+Single tiles in flat sorts are display-only w.r.t. stacking: they show *where* they belong, and the menu mutates the underlying `.schlorpstack` files, but the grid never collapses them into piles.
 
 ---
 
@@ -72,7 +72,7 @@ Enabled on **file tiles** and **empty-area/selection** menus:
 - No drag-reorder in flat sorts; no drop-onto-pile targets in flat sorts (no piles exist — add-via-drag stays Gallery-only; add-via-menu works everywhere).
 - No stacks toggle behavior change (stays disabled outside Gallery).
 - No list-view change (always flat, no rings — as today).
-- No backend change (`.xdlstack` CRUD unchanged; menu calls the same `POST/PATCH/DELETE /api/stacks*` paths).
+- No backend change (`.schlorpstack` CRUD unchanged; menu calls the same `POST/PATCH/DELETE /api/stacks*` paths).
 
 ---
 

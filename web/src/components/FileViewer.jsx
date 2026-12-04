@@ -5,7 +5,7 @@ import { usePlaylists } from "../store/PlaylistsContext.jsx";
 import ConfirmModal from "./ConfirmModal.jsx";
 import AlertModal from "./AlertModal.jsx";
 
-const ROT_STORE_KEY = "xdl_viewer_rotations";
+const ROT_STORE_KEY = "schlorp_viewer_rotations";
 function readFileRotation(fp) {
   if (!fp) return 0;
   try {
@@ -26,7 +26,7 @@ function saveFileRotation(fp, deg) {
 // A photo's zoom and pan, kept per file like the rotation. The pan is stored
 // as a share of the stage size so it lands on the same part of the picture
 // after the window was resized.
-const ZOOM_STORE_KEY = "xdl_viewer_zooms";
+const ZOOM_STORE_KEY = "schlorp_viewer_zooms";
 // Highest zoom anywhere in the viewer. Double tap can ask for a big photo at
 // 100% (often past 4x), and pinch/wheel must not snap back from there.
 const MAX_ZOOM = 8;
@@ -67,7 +67,7 @@ const TRACK_DEAD = 0.6;
 const TRACK_PAN_SMOOTH = 0.45;
 // The box stores the 0-10 display value; the pan lerp uses the inverted
 // factor, so a higher number means a lower factor (more lag, slower follow).
-const TRACK_SMOOTH_KEY = "xdl_viewer_smooth";
+const TRACK_SMOOTH_KEY = "schlorp_viewer_smooth";
 const TRACK_SMOOTH_UI_MAX = 10;
 const readTrackSmoothUi = () => { try { const s = parseFloat(localStorage.getItem(TRACK_SMOOTH_KEY)); if (Number.isFinite(s)) return Math.min(TRACK_SMOOTH_UI_MAX, Math.max(0, s)); } catch {} return (1 - TRACK_PAN_SMOOTH) * TRACK_SMOOTH_UI_MAX; };
 const trackSmoothFactorOf = (ui) => Math.max(0.05, 1 - Math.min(TRACK_SMOOTH_UI_MAX, Math.max(0, ui)) / TRACK_SMOOTH_UI_MAX);
@@ -1404,7 +1404,7 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
   const trackDotRef = useRef(null);
   const trackCanvasRef = useRef(null);
   const viewerRef = useRef(null);
-  const [rate, setRate] = useState(() => { try { const v = parseFloat(localStorage.getItem("xdl_viewer_rate")); if (!Number.isNaN(v) && v >= 0.1 && v <= 1) return v; } catch {} return 1; });
+  const [rate, setRate] = useState(() => { try { const v = parseFloat(localStorage.getItem("schlorp_viewer_rate")); if (!Number.isNaN(v) && v >= 0.1 && v <= 1) return v; } catch {} return 1; });
   const [isPlaying, setIsPlaying] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -1487,14 +1487,14 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
 
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [seekFrames, setSeekFrames] = useState(() => { try { return localStorage.getItem("xdl_viewer_seekFrames") === "1"; } catch { return false; } });
-  const [muted, setMuted] = useState(() => { try { return localStorage.getItem("xdl_viewer_muted") === "1"; } catch { return false; } });
+  const [seekFrames, setSeekFrames] = useState(() => { try { return localStorage.getItem("schlorp_viewer_seekFrames") === "1"; } catch { return false; } });
+  const [muted, setMuted] = useState(() => { try { return localStorage.getItem("schlorp_viewer_muted") === "1"; } catch { return false; } });
   // "point" is the old placed-subject mode, which is gone: anyone who had that
   // stored gets the foreground mode, which is what replaced it.
-  const [trackPref, setTrackPref] = useState(() => { try { const p = localStorage.getItem("xdl_viewer_track"); return p === "bg" || p === "fg" || p === "point" ? (p === "point" ? "fg" : p) : "none"; } catch { return "none"; } });
-  const [slideshow, setSlideshow] = useState(() => { try { return localStorage.getItem("xdl_viewer_slideshow") === "1"; } catch { return false; } });
-  const [slideSecs, setSlideSecs] = useState(() => { try { const v = Number(localStorage.getItem("xdl_viewer_slideSecs")); return SLIDE_SECS.includes(v) ? v : 5; } catch { return 5; } });
-  const [endMode, setEndMode] = useState(() => { try { const v = localStorage.getItem("xdl_viewer_endMode"); if (v === "stop") return "next"; if (v === "repeat" || v === "random") return v; return "none"; } catch { return "none"; } });
+  const [trackPref, setTrackPref] = useState(() => { try { const p = localStorage.getItem("schlorp_viewer_track"); return p === "bg" || p === "fg" || p === "point" ? (p === "point" ? "fg" : p) : "none"; } catch { return "none"; } });
+  const [slideshow, setSlideshow] = useState(() => { try { return localStorage.getItem("schlorp_viewer_slideshow") === "1"; } catch { return false; } });
+  const [slideSecs, setSlideSecs] = useState(() => { try { const v = Number(localStorage.getItem("schlorp_viewer_slideSecs")); return SLIDE_SECS.includes(v) ? v : 5; } catch { return 5; } });
+  const [endMode, setEndMode] = useState(() => { try { const v = localStorage.getItem("schlorp_viewer_endMode"); if (v === "stop") return "next"; if (v === "repeat" || v === "random") return v; return "none"; } catch { return "none"; } });
   const [randHistory, setRandHistory] = useState([]);
   const [randCursor, setRandCursor] = useState(-1);
   const randHistoryRef = useRef([]);
@@ -1622,10 +1622,10 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
   };
   useEffect(() => { if (videoRef.current) videoRef.current.playbackRate = rate; }, [rate, loadedUrl]);
   useEffect(() => { if (videoRef.current) videoRef.current.muted = muted; }, [muted, loadedUrl]);
-  useEffect(() => { try { localStorage.setItem("xdl_viewer_muted", muted ? "1" : "0"); } catch {} }, [muted]);
-  useEffect(() => { try { localStorage.setItem("xdl_viewer_track", trackPref); } catch {} }, [trackPref]);
-  useEffect(() => { try { localStorage.setItem("xdl_viewer_rate", String(rate)); } catch {} }, [rate]);
-  useEffect(() => { try { localStorage.setItem("xdl_viewer_seekFrames", seekFrames ? "1" : "0"); } catch {} }, [seekFrames]);
+  useEffect(() => { try { localStorage.setItem("schlorp_viewer_muted", muted ? "1" : "0"); } catch {} }, [muted]);
+  useEffect(() => { try { localStorage.setItem("schlorp_viewer_track", trackPref); } catch {} }, [trackPref]);
+  useEffect(() => { try { localStorage.setItem("schlorp_viewer_rate", String(rate)); } catch {} }, [rate]);
+  useEffect(() => { try { localStorage.setItem("schlorp_viewer_seekFrames", seekFrames ? "1" : "0"); } catch {} }, [seekFrames]);
   const stopTracking = useCallback(() => {
     if (!trackingRef.current && !trackStateRef.current) { setTracking(false); return; }
     trackingRef.current = false;
@@ -1645,11 +1645,11 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
     setOrigin("50% 50%");
     setPan({ x: 0, y: 0 });
   }, []);
-  useEffect(() => { try { localStorage.setItem("xdl_viewer_endMode", endMode); } catch {} }, [endMode]);
+  useEffect(() => { try { localStorage.setItem("schlorp_viewer_endMode", endMode); } catch {} }, [endMode]);
   useEffect(() => { if (rotLoadedRef.current !== filePathEff) return; saveFileRotation(filePathEff, rotate); }, [rotate, filePathEff]);
   useEffect(() => { stopTracking(); rotLoadedRef.current = filePathEff; setZoom(1); setOrigin("50% 50%"); setPan({x:0,y:0}); setRotate(readFileRotation(filePathEff)); setCurrent(0); setDuration(0); setGifAsVideo(false); setMediaReady(false); setYConfirm(false); lastYRef.current = 0; animRef.current = null; pendingSeekRef.current = null; if (yConfirmTimerRef.current) { clearTimeout(yConfirmTimerRef.current); yConfirmTimerRef.current = null; } setTimeout(() => videoRef.current?.focus(), 50); }, [loadedUrl, filePathEff, stopTracking]);
   useEffect(() => { if (!mediaReady) return; if (applyTrackPrefRef.current) applyTrackPrefRef.current(); }, [mediaReady, loadedUrl]);
-  useEffect(() => { try { localStorage.setItem("xdl_viewer_slideshow", slideshow ? "1" : "0"); localStorage.setItem("xdl_viewer_slideSecs", String(slideSecs)); } catch {} }, [slideshow, slideSecs]);
+  useEffect(() => { try { localStorage.setItem("schlorp_viewer_slideshow", slideshow ? "1" : "0"); localStorage.setItem("schlorp_viewer_slideSecs", String(slideSecs)); } catch {} }, [slideshow, slideSecs]);
   // A file opens at the zoom it was left at, and locked if it was locked.
   // Photos always remember their zoom; a video only when it was locked.
   // Runs after the reset above (same deps, later in order), so its values win.
@@ -3634,7 +3634,7 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
           {zoom>1 && <span style={{ position: "absolute", top: 10, right: 10, zIndex: 3, background: "rgba(0,0,0,.6)", color: "#fff", padding: "4px 8px", borderRadius: 6, fontSize: 11, fontFamily: "var(--mono)" }}>{Math.round(zoom*100)}%</span>}
           {(loading || (!mediaReady && isFormatKnown)) && (
             <span data-testid="viewer-loading" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none", zIndex: 2 }}>
-              <span className="xdl-thumb-spinner" />
+              <span className="schlorp-thumb-spinner" />
             </span>
           )}
           {compareActive && (

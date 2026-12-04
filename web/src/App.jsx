@@ -6,21 +6,21 @@ import SetupWizard, { setupSkipped } from "./components/SetupWizard.jsx";
 import { usePlaylists } from "./store/PlaylistsContext.jsx";
 
 
-if (typeof window !== "undefined" && !window._xdlFetchPatched) {
-  window._xdlFetchPatched = true;
+if (typeof window !== "undefined" && !window._schlorpFetchPatched) {
+  window._schlorpFetchPatched = true;
   const _origFetch = window.fetch.bind(window);
   window.fetch = (url, opts = {}) => {
     try {
       // Logins carry a random session token — the password itself is never
       // stored in the browser (plan 040).
-      const st = localStorage.getItem("xdl_session_token") || "";
-      if (st) opts = { ...opts, headers: { ...(opts.headers || {}), "x-xdl-session": st } };
+      const st = localStorage.getItem("schlorp_session_token") || "";
+      if (st) opts = { ...opts, headers: { ...(opts.headers || {}), "x-schlorp-session": st } };
     } catch {}
     return _origFetch(url, opts).then((r) => {
       // The server ended this session (idle logout, restart): show the login
       // rather than a panel whose videos silently fail to load.
-      if (r.status === 401 && r.headers.get("X-Xdl-Auth") === "required") {
-        try { window.dispatchEvent(new Event("xdl-session-ended")); } catch {}
+      if (r.status === 401 && r.headers.get("X-Schlorp-Auth") === "required") {
+        try { window.dispatchEvent(new Event("schlorp-session-ended")); } catch {}
       }
       return r;
     });
@@ -93,22 +93,22 @@ export default function App() {
       else {
         // Older builds saved the password itself: trade it for a session
         // token once, then delete it from the browser.
-        const t2 = localStorage.getItem("xdl_panel_pw") || localStorage.getItem("xdl_admin_pw") || "";
-        localStorage.removeItem("xdl_panel_pw");
-        localStorage.removeItem("xdl_admin_pw");
-        const tok = localStorage.getItem("xdl_session_token") || "";
+        const t2 = localStorage.getItem("schlorp_panel_pw") || localStorage.getItem("schlorp_admin_pw") || "";
+        localStorage.removeItem("schlorp_panel_pw");
+        localStorage.removeItem("schlorp_admin_pw");
+        const tok = localStorage.getItem("schlorp_session_token") || "";
         if (tok) {
           fetch("/api/auth/session").then((r) => r.json().catch(() => ({})).then((j2) => {
             if (r.ok && j2.ok) {
-              try { if (!localStorage.getItem("xdl_last_activity")) localStorage.setItem("xdl_last_activity", String(Date.now())); } catch {}
+              try { if (!localStorage.getItem("schlorp_last_activity")) localStorage.setItem("schlorp_last_activity", String(Date.now())); } catch {}
               setAuth({ checking: false, protected: true, authed: true });
             }
-            else { localStorage.removeItem("xdl_session_token"); setAuth({ checking: false, protected: true, authed: false }); }
+            else { localStorage.removeItem("schlorp_session_token"); setAuth({ checking: false, protected: true, authed: false }); }
           })).catch(() => setAuth({ checking: false, protected: true, authed: false }));
         }
         else if (!t2) setAuth({ checking: false, protected: true, authed: false });
         else fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: t2 }) }).then((r) => r.json().catch(() => ({})).then((j3) => {
-          if (r.ok && j3.ok) { if (j3.token) localStorage.setItem("xdl_session_token", j3.token); setAuth({ checking: false, protected: true, authed: true }); }
+          if (r.ok && j3.ok) { if (j3.token) localStorage.setItem("schlorp_session_token", j3.token); setAuth({ checking: false, protected: true, authed: true }); }
           else setAuth({ checking: false, protected: true, authed: false });
         })).catch(() => setAuth({ checking: false, protected: true, authed: false }));
       }
@@ -123,7 +123,7 @@ export default function App() {
     e.preventDefault(); setPwErr("");
     const r = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw }) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) { if (j.token) localStorage.setItem("xdl_session_token", j.token); localStorage.setItem("xdl_last_activity", String(Date.now())); setShowLogin(false); setPwErr(""); setAuth({ checking: false, protected: true, authed: true }); setPw(""); }
+    if (r.ok && j.ok) { if (j.token) localStorage.setItem("schlorp_session_token", j.token); localStorage.setItem("schlorp_last_activity", String(Date.now())); setShowLogin(false); setPwErr(""); setAuth({ checking: false, protected: true, authed: true }); setPw(""); }
     else setPwErr(j.error || "Invalid password");
   };
   // Pattern login: rejections bubble to the pad (red flash + message).
@@ -131,8 +131,8 @@ export default function App() {
     const r = await fetch("/api/auth/pattern", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pattern }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || "Wrong pattern");
-    if (j.token) localStorage.setItem("xdl_session_token", j.token);
-    localStorage.setItem("xdl_last_activity", String(Date.now()));
+    if (j.token) localStorage.setItem("schlorp_session_token", j.token);
+    localStorage.setItem("schlorp_last_activity", String(Date.now()));
     setTimeout(() => { setShowLogin(false); setPwErr(""); setAuth({ checking: false, protected: true, authed: true }); }, 350);
   };
   useEffect(() => {
@@ -143,7 +143,7 @@ export default function App() {
       setLoginTab(j.loginPattern && j.preferLogin === "pattern" ? "pattern" : "password");
     }).catch(() => {});
   }, [showLogin]);
-  const doLogout = () => { fetch("/api/auth/logout", { method: "POST" }); localStorage.removeItem("xdl_admin_pw"); localStorage.removeItem("xdl_panel_pw"); localStorage.removeItem("xdl_session_token"); localStorage.removeItem("xdl_last_activity"); setShowLogin(false); setPw(""); setPwErr(""); setAuth({ checking: false, protected: true, authed: false }); };
+  const doLogout = () => { fetch("/api/auth/logout", { method: "POST" }); localStorage.removeItem("schlorp_admin_pw"); localStorage.removeItem("schlorp_panel_pw"); localStorage.removeItem("schlorp_session_token"); localStorage.removeItem("schlorp_last_activity"); setShowLogin(false); setPw(""); setPwErr(""); setAuth({ checking: false, protected: true, authed: false }); };
 
   // "Log out after idle" (Settings → Password & pattern; 0 = never). The
   // server enforces it too; this logs the page out at the same moment.
@@ -152,14 +152,14 @@ export default function App() {
     if (!auth.protected || !auth.authed) return;
     const load = () => fetch("/api/security").then((r) => r.json()).then((j) => { if (j && j.ok) setIdleMins(Number(j.autoLockMinutes) || 0); }).catch(() => {});
     load();
-    window.addEventListener("xdl-security-changed", load);
-    return () => window.removeEventListener("xdl-security-changed", load);
+    window.addEventListener("schlorp-security-changed", load);
+    return () => window.removeEventListener("schlorp-security-changed", load);
   }, [auth.protected, auth.authed]);
   useEffect(() => {
     if (!auth.protected || !auth.authed || !idleMins) return;
     const expired = () => {
       try {
-        const last = Number(localStorage.getItem("xdl_last_activity") || 0);
+        const last = Number(localStorage.getItem("schlorp_last_activity") || 0);
         return !!last && Date.now() - last > idleMins * 60000;
       } catch { return false; }
     };
@@ -167,7 +167,7 @@ export default function App() {
     // out, not count as fresh activity (background tabs run the timer late).
     const touch = () => {
       if (expired()) { doLogout(); return; }
-      try { localStorage.setItem("xdl_last_activity", String(Date.now())); } catch {}
+      try { localStorage.setItem("schlorp_last_activity", String(Date.now())); } catch {}
     };
     const events = ["keydown", "click", "mousedown", "touchstart", "scroll"];
     events.forEach((ev) => document.addEventListener(ev, touch, { passive: true, capture: true }));
@@ -183,11 +183,11 @@ export default function App() {
     if (!auth.protected || !auth.authed) return;
     const ended = () => doLogout();
     const probe = () => { if (document.visibilityState === "visible") fetch("/api/auth/session").catch(() => {}); };
-    window.addEventListener("xdl-session-ended", ended);
+    window.addEventListener("schlorp-session-ended", ended);
     document.addEventListener("visibilitychange", probe);
     window.addEventListener("focus", probe);
     return () => {
-      window.removeEventListener("xdl-session-ended", ended);
+      window.removeEventListener("schlorp-session-ended", ended);
       document.removeEventListener("visibilitychange", probe);
       window.removeEventListener("focus", probe);
     };
@@ -275,8 +275,8 @@ export default function App() {
       <SetupWizard
         state={setup}
         onDone={(token) => {
-          if (token) localStorage.setItem("xdl_session_token", token);
-          localStorage.setItem("xdl_last_activity", String(Date.now()));
+          if (token) localStorage.setItem("schlorp_session_token", token);
+          localStorage.setItem("schlorp_last_activity", String(Date.now()));
           setSetup(null);
           setAuth({ checking: false, protected: true, authed: true });
         }}

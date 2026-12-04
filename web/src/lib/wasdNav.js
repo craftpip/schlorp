@@ -290,8 +290,8 @@ function onKeyUp(e) {
 }
 
 export function installWasdNav() {
-  if (typeof window === "undefined" || window._xdlWasdNav) return;
-  window._xdlWasdNav = true;
+  if (typeof window === "undefined" || window._schlorpWasdNav) return;
+  window._schlorpWasdNav = true;
   window.addEventListener("keydown", onKeyDown);
   // Escape closes the option list and nothing else -- not the dialog under it.
   window.addEventListener("keydown", (e) => {

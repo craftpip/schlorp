@@ -96,7 +96,7 @@ export default function LoginUnlockCard() {
             {mode !== "password" && <button type="button" data-testid="pw-change" className="btn btn-sm btn-outline-primary" style={{ fontSize: 11, padding: "2px 10px" }} onClick={() => { reset(); setMode("password"); }}>{sec.hasPassword ? "Change" : "Set password"}</button>}
           </div>
           {mode === "password" && (
-            <form onSubmit={(e) => { e.preventDefault(); if (pwBad) return; act(async () => { const j = await vaultCall("/api/security/password", { currentPassword: cur, newPassword: p1 }); if (j.token) localStorage.setItem("xdl_session_token", j.token); }, sec.hasPassword ? "Password changed ✓ — other devices were logged out" : "Password set ✓"); }} style={{ display: "flex", flexDirection: "column", gap: 6, paddingLeft: 138 }}>
+            <form onSubmit={(e) => { e.preventDefault(); if (pwBad) return; act(async () => { const j = await vaultCall("/api/security/password", { currentPassword: cur, newPassword: p1 }); if (j.token) localStorage.setItem("schlorp_session_token", j.token); }, sec.hasPassword ? "Password changed ✓ — other devices were logged out" : "Password set ✓"); }} style={{ display: "flex", flexDirection: "column", gap: 6, paddingLeft: 138 }}>
               {sec.hasPassword && <input data-testid="pw-current" type="password" className="form-control form-control-sm" style={inputStyle} placeholder="Current password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" />}
               <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                 <input data-testid="pw-new" type={show ? "text" : "password"} className="form-control form-control-sm" style={inputStyle} placeholder="New password" value={p1} onChange={(e) => setP1(e.target.value)} autoComplete="new-password" />
@@ -129,7 +129,7 @@ export default function LoginUnlockCard() {
               {!pattern ? (
                 <PatternSetup size={5} minDots={sec.minDots} px={240} onDone={setPattern} />
               ) : (
-                <form onSubmit={(e) => { e.preventDefault(); act(async () => { const j = await vaultCall("/api/security/pattern", { pattern, password: cur }); if (j.token) localStorage.setItem("xdl_session_token", j.token); }, "Pattern saved ✓ — other devices were logged out"); }} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <form onSubmit={(e) => { e.preventDefault(); act(async () => { const j = await vaultCall("/api/security/pattern", { pattern, password: cur }); if (j.token) localStorage.setItem("schlorp_session_token", j.token); }, "Pattern saved ✓ — other devices were logged out"); }} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   <div style={{ color: "#10b981" }}><i className="bi bi-check2-circle" /> Pattern recorded ({pattern.dots.length} dots).</div>
                   <CrackLine est={crackEstimate(patternBits(pattern.dots, 5), "pattern")} what="this pattern" />
                   <div>Confirm with your password:</div>
@@ -144,7 +144,7 @@ export default function LoginUnlockCard() {
             </div>
           )}
           {mode === "remove-pattern" && (
-            <form onSubmit={(e) => { e.preventDefault(); act(async () => { const j = await vaultCall("/api/security/pattern", { pattern: null, password: cur }); if (j.token) localStorage.setItem("xdl_session_token", j.token); }, "Pattern removed ✓"); }} style={{ paddingLeft: 138, display: "flex", gap: 6, alignItems: "center" }}>
+            <form onSubmit={(e) => { e.preventDefault(); act(async () => { const j = await vaultCall("/api/security/pattern", { pattern: null, password: cur }); if (j.token) localStorage.setItem("schlorp_session_token", j.token); }, "Pattern removed ✓"); }} style={{ paddingLeft: 138, display: "flex", gap: 6, alignItems: "center" }}>
               <input type="password" className="form-control form-control-sm" style={{ ...inputStyle, maxWidth: 220 }} placeholder="Password" value={cur} onChange={(e) => setCur(e.target.value)} autoFocus />
               <button type="submit" className="btn btn-sm btn-danger" disabled={busy || !cur}>Remove pattern</button>
               <button type="button" className="btn btn-sm btn-link" onClick={reset}>Cancel</button>
@@ -156,7 +156,7 @@ export default function LoginUnlockCard() {
         <Choice label="Login shows first" value={sec.preferLogin} onChange={(v) => act(() => vaultCall("/api/security/prefs", { preferLogin: v }), "Saved ✓")} options={[["password", "Password"], ["pattern", "Pattern", !sec.pattern]]} />
         <div className="sec-row">
           <span style={{ minWidth: 130, color: "var(--muted)" }} title="After this long without using the panel you're logged out everywhere, and encrypted files need your password or pattern again">Log out after idle</span>
-          <select data-testid="autolock-select" className="form-select form-select-sm" style={{ width: 160, height: 28, fontSize: 12 }} disabled={!sec.hasPassword} value={sec.autoLockMinutes} onChange={(e) => act(async () => { const j = await vaultCall("/api/security/prefs", { autoLockMinutes: Number(e.target.value) }); window.dispatchEvent(new Event("xdl-security-changed")); return j; }, "Saved ✓")}>
+          <select data-testid="autolock-select" className="form-select form-select-sm" style={{ width: 160, height: 28, fontSize: 12 }} disabled={!sec.hasPassword} value={sec.autoLockMinutes} onChange={(e) => act(async () => { const j = await vaultCall("/api/security/prefs", { autoLockMinutes: Number(e.target.value) }); window.dispatchEvent(new Event("schlorp-security-changed")); return j; }, "Saved ✓")}>
             {(sec.autoLockChoices || [0, 15, 30, 60]).map((m) => <option key={m} value={m}>{LOCK_LABELS[m] || `${m} min`}</option>)}
           </select>
         </div>

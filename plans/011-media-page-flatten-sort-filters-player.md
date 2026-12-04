@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-02
 **Status:** Done
-**Owner:** xdl web panel (React app served at `/`, `web/`)
+**Owner:** schlorp web panel (React app served at `/`, `web/`)
 **Scope:** `web/src/views/Media.jsx`, `web/src/components/FileViewer.jsx`, `api-server.js` (`GET /api/media`)
 
 ## 1. Probe findings (current state)
@@ -18,7 +18,7 @@
 ### Player — `web/src/components/FileViewer.jsx` (641 lines)
 - Format detection: `isVideo` / `isAudio` / `isImage` by extension (`FileViewer.jsx:84-86`). GIF → image (`<img>`, animated OK). MKV/unknown → falls into `<video>` and silently fails.
 - End-mode toggle (`cycleEndMode`, `FileViewer.jsx:235`): `none → stop → next → repeat → random → none`. Button labels/colors at `FileViewer.jsx:625-626`; `stop`/`repeat`/`random` handled in `handleVideoEndedRef` (`FileViewer.jsx:203-227`).
-- End mode persisted in `localStorage` `xdl_viewer_endMode`; initial state `"none"` (`FileViewer.jsx:58`).
+- End mode persisted in `localStorage` `schlorp_viewer_endMode`; initial state `"none"` (`FileViewer.jsx:58`).
 
 ### Backend — `api-server.js`
 - `GET /api/media` (599): one-level `readdir`, items `{name, dir, size, mtime}`, dirs-first then mtime-desc, containment via `resolveMediaOutputDir` (2070).
@@ -27,7 +27,7 @@
 
 ### Media layout
 - `media/` is mostly **one level deep**: source/account folders (`reddit/`, `boobs/`, `ass/`, …) containing files directly. Sub-sub-folders are possible (`media/studies` mounts are deeper via docker).
-- Docker host bind: `/mnt/media2t/downloads/studies/xdl` → `/app/media`; `.debug-snapshots` is a directory (skip-friendly in flat mode).
+- Docker host bind: `/mnt/media2t/downloads/studies/schlorp` → `/app/media`; `.debug-snapshots` is a directory (skip-friendly in flat mode).
 
 ## 2. Goal / Scope
 
@@ -201,7 +201,7 @@ Header row keeps `gridTemplateColumns: "1fr auto auto auto"`; **Name, Size, Time
 - Keyboard `r` unchanged (still cycles).
 - **Migration**: on init, map stored `"stop"` → `"next"`:
   ```js
-  const saved = localStorage.getItem("xdl_viewer_endMode");
+  const saved = localStorage.getItem("schlorp_viewer_endMode");
   const initEnd = saved === "stop" ? "next" : (saved === "repeat" || saved === "random" ? saved : "none");
   ```
 
@@ -242,7 +242,7 @@ Header row keeps `gridTemplateColumns: "1fr auto auto auto"`; **Name, Size, Time
 3. `web/src/components/FileViewer.jsx`:
    - `cycleEndMode` → next/repeat/random only; labels "Next/Loop/Shuffle"; drop `stop` branches; migrate stored `"stop"`.
    - Unknown-format fallback panel (non-video/audio/image ext).
-4. Verify then `cd web && npm run build`, reload API server (systemd/docker workflow: `docker restart xdl` or the project's `docker:restart`), check `/health`.
+4. Verify then `cd web && npm run build`, reload API server (systemd/docker workflow: `docker restart schlorp` or the project's `docker:restart`), check `/health`.
 5. Update AGENTS.md module map / API table if `GET /api/media` contract changed (`created`, `flat`).
 
 ## 7. Risks / mitigations
@@ -267,7 +267,7 @@ Header row keeps `gridTemplateColumns: "1fr auto auto auto"`; **Name, Size, Time
   - Delete a file while flattened → parent path derived correctly, list reloads.
   - Player end-mode: cycle shows only Next / Loop / Shuffle; `r` cycles; video end behavior matches (next file / repeat / random).
   - Open a `.txt`/`.json` in the list → fallback panel with download link, no broken video element.
-- `docker restart xdl` (or `npm run docker:restart`) and `GET /health`.
+- `docker restart schlorp` (or `npm run docker:restart`) and `GET /health`.
 
 ## 9. Change log
 

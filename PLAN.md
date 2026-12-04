@@ -1,6 +1,6 @@
-# xdl — Revamp Plan & Progress Log
+# schlorp — Revamp Plan & Progress Log
 
-> Project: **xdl** (media downloader: CloakBrowser + Puppeteer visiting Instagram / xHamster / xVideos / Pornhub / generic)
+> Project: **schlorp** (media downloader: CloakBrowser + Puppeteer visiting Instagram / xHamster / xVideos / Pornhub / generic)
 > Runtime: Node 18+ / CommonJS / no build step. Docker: `node:20-bookworm-slim`.
 > This file is the source of truth for the UI revamp. Update it as we go — we may lose context between sessions.
 >
@@ -71,7 +71,7 @@ All JS IDs preserved (`dl-form`, `dl-urls`, `dl-folder`, `dl-quality`, `dl-filte
 - Health: `GET /health` returns `busy`, `browserReady`, `accountBrowsersReady`.
 
 ### Frontend (`index.html` — current 105k, lovable theme)
-- 7 views, hash routing, `localStorage` queue (`xdl.queue.v1`), streaming `/download` logs, `Downloaded media to:` → clickable `/media/...` links, polling `/health` 5s / `/accounts` 4s / `/sync-config` 15s.
+- 7 views, hash routing, `localStorage` queue (`schlorp.queue.v1`), streaming `/download` logs, `Downloaded media to:` → clickable `/media/...` links, polling `/health` 5s / `/accounts` 4s / `/sync-config` 15s.
 - Verification: `node -e` html length 105601 + ids present OK, `curl /health` OK, `curl /` 105665 bytes, DOM audit via CloakBrowser (`4153d56b2180`) shows `Download videos, effortlessly.` hero visible at `x:496 y:70`.
 
 ---
@@ -105,7 +105,7 @@ All JS IDs preserved (`dl-form`, `dl-urls`, `dl-folder`, `dl-quality`, `dl-filte
 - `node --check` extracted script → OK; `api-server.js` → OK
 - Live: `curl http://10.69.1.164:7866/health` → `{"ok":true,"browserReady":true}`
 - Live: `http://10.69.1.164:7866/` → `200 105665 bytes`
-- Headless DOM audit: title `xdl — video downloader`, sidenav + hero visible, all 7 views route correctly.
+- Headless DOM audit: title `schlorp — video downloader`, sidenav + hero visible, all 7 views route correctly.
 - Screenshot via `web_page_screenshot` was garbled (GPU) — validated via `DOM.getDocument` instead.
 
 ## 7. Notes / gotchas
@@ -121,7 +121,7 @@ All JS IDs preserved (`dl-form`, `dl-urls`, `dl-folder`, `dl-quality`, `dl-filte
 ## 8. Next session — resume here
 
 1. Read this file.
-2. `git status` in `/www1/xdl` — diff is `index.html` + `PLAN.md`.
+2. `git status` in `/www1/schlorp` — diff is `index.html` + `PLAN.md`.
 3. Continue roadmap §5 or user request.
 4. Quick check: `PORT=3211 node api-server.js` or `curl http://10.69.1.164:7866/health`.
 

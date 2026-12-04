@@ -96,7 +96,7 @@ export default function EncryptionCard() {
       setBusy(true); setErr(""); setMsg("");
       try {
         const j = await vaultCall("/api/security/password", { newPassword: pw });
-        if (j.token) localStorage.setItem("xdl_session_token", j.token);
+        if (j.token) localStorage.setItem("schlorp_session_token", j.token);
         setMsg("Restored ✓ — this is your panel password now");
         setTimeout(() => window.location.reload(), 700);
       } catch (e2) { setErr(e2.message || String(e2)); }

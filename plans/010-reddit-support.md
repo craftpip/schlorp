@@ -5,7 +5,7 @@
 **Owner:** elk profile (`/data/account-elk`) already logged into reddit as `craftpip`
 **Trigger:** User added `https://www.reddit.com/user/craftpip/saved` → `folder: reddit`, `account: elk`, `schedule: manual` to `.saved-sync-state.json` and requested scraping + downloading reddit posts.
 
-## 1. Probe findings (2026-08-25, inside xdl container, elk profile, headless)
+## 1. Probe findings (2026-08-25, inside schlorp container, elk profile, headless)
 
 ### Saved page `https://www.reddit.com/user/craftpip/saved/`
 - Final URL `https://www.reddit.com/user/craftpip/saved/`, status 200, HTML ~788KB.
@@ -225,11 +225,11 @@ async function scanRedditSavedPage({browser,targetUrl,endUrls,log,waitMs,exitWai
 5. Update `scan-videos/index.js` (detect reddit, intercept reddit JSON, call reddit extractor, handle redgifs API fetch, filePrefix, gallery multi-download, forceInclude).
 6. Update `api-server.js` (generalize lastSeen regex, crawlCollectAndQueue firstPostUrl fallback, backgroundSyncTick firstPostUrl, flagging).
 7. Manual test:
-   - `docker exec xdl node -e "require('./scan-videos/scan-saved').scanSavedPage(...)"` for reddit saved (expect >30 urls).
+   - `docker exec schlorp node -e "require('./scan-videos/scan-saved').scanSavedPage(...)"` for reddit saved (expect >30 urls).
    - `curl -X POST http://localhost:6767/scan-saved -H "x-panel-password: ..." -d '{"url":"https://www.reddit.com/user/craftpip/saved","account":"elk"}'`
    - Download single post via `POST /download` with elk? Actually download uses shared browser (default) — need to ensure reddit download uses default or elk? By default `run` uses default profile; for reddit, elk cookies needed. Should pass `account`? `/download` currently no account param. Add optional `account` to `/download` or ensure shared browser has reddit cookies? Elk is separate. For now test with `account: elk` via direct `run` with `browser` from elk.
    - `POST /queue/add` via UI Dashboard? Test via API queue.
-8. Build `web/dist` if UI changes, `docker restart xdl`, verify health.
+8. Build `web/dist` if UI changes, `docker restart schlorp`, verify health.
 
 ## 7. Risks / mitigations — UPDATED
 
@@ -250,7 +250,7 @@ async function scanRedditSavedPage({browser,targetUrl,endUrls,log,waitMs,exitWai
   - v.redd.it → `https://www.reddit.com/r/TikTok_Tits/comments/19dlqil/famous4mypersonality/` (expect `fallback_url` mp4/HLS)
   - negative: photo-only `https://www.reddit.com/r/babitajihub/comments/1v9cfpi/jalvaa/` (gallery) should log `photo-only, skipped` and not download.
 - Check `GET /health`, `POST /scan-saved` reddit returns `urls` video-only count (should be ~? less than 466 total), `pending` queue length increments only for video/GIF.
-- Logs: `docker logs xdl --tail=200` shows `[sync] reddit → X new` video count.
+- Logs: `docker logs schlorp --tail=200` shows `[sync] reddit → X new` video count.
 
 ## 9. Change log
 

@@ -1,6 +1,6 @@
 # 023 — Media page: stacks are a Gallery-only feature (no piles in Name/Size/Time sort)
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`, `web/src/components/MediaContextMenu.jsx`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`, `web/src/components/MediaContextMenu.jsx`).
 > Date: 2026-09-18. Status: **Done**.
 > Scope: make the stacks UI (pile cells, stack-colored rings, stacks-mode toggle, stack context-menu sections) appear **only when sorting is Gallery** (`sort=custom`). Name / Size / Time sorts render every file as a plain tile in its sort order — no stacks UI at all. No backend/API change, no list view change.
 

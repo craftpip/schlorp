@@ -88,14 +88,14 @@ function fmtAdded(iso) {
 export default function Dashboard() {
   const { active, completed, logsById, gap, gapWait, paused, pause, resume, setGap, add, remove, retry, retryAll, clearCompleted, clearActive } = useQueue();
   const [urls, setUrls] = useState("");
-  const [folder, setFolder] = useState(() => { try { return localStorage.getItem("xdl_dash_folder") || ""; } catch { return ""; } });
+  const [folder, setFolder] = useState(() => { try { return localStorage.getItem("schlorp_dash_folder") || ""; } catch { return ""; } });
   const [folderOptions, setFolderOptions] = useState([]);
-  const [maxQuality, setMaxQuality] = useState(() => { try { return localStorage.getItem("xdl_dash_maxQuality") || ""; } catch { return ""; } });
-  const [account, setAccount] = useState(() => { try { return localStorage.getItem("xdl_dash_account") || ""; } catch { return ""; } });
+  const [maxQuality, setMaxQuality] = useState(() => { try { return localStorage.getItem("schlorp_dash_maxQuality") || ""; } catch { return ""; } });
+  const [account, setAccount] = useState(() => { try { return localStorage.getItem("schlorp_dash_account") || ""; } catch { return ""; } });
   const [accountOptions, setAccountOptions] = useState([]);
-  useEffect(() => { try { localStorage.setItem("xdl_dash_folder", folder); } catch {} }, [folder]);
-  useEffect(() => { try { localStorage.setItem("xdl_dash_maxQuality", maxQuality); } catch {} }, [maxQuality]);
-  useEffect(() => { try { localStorage.setItem("xdl_dash_account", account); } catch {} }, [account]);
+  useEffect(() => { try { localStorage.setItem("schlorp_dash_folder", folder); } catch {} }, [folder]);
+  useEffect(() => { try { localStorage.setItem("schlorp_dash_maxQuality", maxQuality); } catch {} }, [maxQuality]);
+  useEffect(() => { try { localStorage.setItem("schlorp_dash_account", account); } catch {} }, [account]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [pauseBusy, setPauseBusy] = useState(false);

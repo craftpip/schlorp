@@ -1,6 +1,6 @@
 # 019 — Media grid: double-keypress entering/leaving a pile (selection race)
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`).
 > Started: 2026-09-16. Status: **DOUBLE-PRESS AND CLOSE-FLICKER FIXED + VERIFIED (build and live browser)**.
 > How to read this file: it is the source of truth for this task. Update it as
 > work proceeds — objective, root cause, fix plan, verification, and notes.

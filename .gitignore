@@ -7,10 +7,14 @@ node_modules/
 .mediadims.json
 .mediaorder.json
 .mediacompare.json
-*.xdlstack
+*.schlorpstack
 .saved-sync-state.json.bak.*
 .env
 .docker-volumes.backup
 demo/
+.schlorp-created.json
+.schlorp-auth.json
+# Old-name copies until the app renames them on first start
+*.xdlstack
 .xdl-created.json
 .xdl-auth.json

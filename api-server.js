@@ -78,7 +78,7 @@ const patternAuth = createPatternAuth({ rootDir });
   const plain = String(process.env.UI_PANEL_PASSWORD || process.env.ADMIN_PASSWORD || "").trim();
   if (!plain) return;
   try {
-    if (patternAuth.migratePlainPasswordSync(plain)) console.log("[auth] panel password moved from .env into a hash (.xdl-auth.json)");
+    if (patternAuth.migratePlainPasswordSync(plain)) console.log("[auth] panel password moved from .env into a hash (.schlorp-auth.json)");
     const envPath = path.join(rootDir, ".env");
     const fsM = require("fs");
     if (fsM.existsSync(envPath)) {
@@ -97,6 +97,7 @@ function isPanelProtected() {
 }
 // --- Media encryption (plan 039) ---
 const mediaCrypto = require("./scan-videos/media-crypto");
+const { STACK_EXT, STACK_FILE_RE, adoptLegacyStackFile, isHiddenMetaName } = require("./scan-videos/legacy-names");
 const { createMediaVault, safeStoredName } = require("./scan-videos/media-vault");
 const { createCompareStore, normRel: normCompareRel } = require("./scan-videos/media-compare");
 const mediaVault = createMediaVault({ mediaDir, rootDir, isProtected: isPanelProtected });
@@ -145,7 +146,7 @@ async function ffInputFor(fullPath) {
   const info = await mediaVault.fileInfo(fullPath).catch(() => null);
   // ffprobe: [...args]; ffmpeg: [...pre, "-i", src].
   if (!info || !info.locked) return { locked: false, pre: [], src: fullPath, args: [fullPath] };
-  const pre = ["-headers", `X-Xdl-Internal: ${INTERNAL_MEDIA_TOKEN}\r\n`];
+  const pre = ["-headers", `X-Schlorp-Internal: ${INTERNAL_MEDIA_TOKEN}\r\n`];
   const src = internalMediaUrl(fullPath);
   return { locked: true, pre, src, args: [...pre, src] };
 }
@@ -736,7 +737,7 @@ app.get("/api/client-config", (_req, res) => {
   res.json({ ok: true, rangeSize: mediaRangeSize(), kbdHints: keyboardHints() });
 });
 // Password login → random session token (cookie + returned for the
-// x-xdl-session header). Also unlocks encrypted media with the same password.
+// x-schlorp-session header). Also unlocks encrypted media with the same password.
 app.post("/api/auth", async (req, res) => {
   try {
     if (!isPanelProtected()) return res.json({ ok: true });
@@ -772,7 +773,7 @@ app.post("/api/auth/pattern", async (req, res) => {
 });
 app.post("/api/auth/logout", (req, res) => {
   const cookies = parseCookies(req.headers.cookie);
-  patternAuth.endSession(req.headers["x-xdl-session"]);
+  patternAuth.endSession(req.headers["x-schlorp-session"]);
   patternAuth.endSession(cookies[sessionCookieName(req)]);
   res.clearCookie(sessionCookieName(req), { path: "/" });
   res.json({ ok: true });
@@ -829,7 +830,7 @@ app.get("/vnc/status", async (_req, res) => {
 function sessionCookieName(req) {
   const host = String((req && req.headers && req.headers.host) || "");
   const m = /:(\d{1,5})$/.exec(host);
-  return `xdl_session_${m ? m[1] : "80"}`;
+  return `schlorp_session_${m ? m[1] : "80"}`;
 }
 function parseCookies(header) {
   const out = {};
@@ -846,7 +847,7 @@ function parseCookies(header) {
 app.use((req, res, next) => {
   // Server-internal calls (ffmpeg reading encrypted media, selfPost) carry a
   // per-process random token and must come from loopback.
-  if (req.headers["x-xdl-internal"] === INTERNAL_MEDIA_TOKEN && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(String(req.socket.remoteAddress || ""))) {
+  if (req.headers["x-schlorp-internal"] === INTERNAL_MEDIA_TOKEN && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(String(req.socket.remoteAddress || ""))) {
     // Only what the server itself needs: ffmpeg reading /media, and selfPost.
     const internalOk = ((req.method === "GET" || req.method === "HEAD") && req.path.startsWith("/media/"))
       || (req.method === "POST" && INTERNAL_POST_PATHS.has(req.path));
@@ -856,10 +857,10 @@ app.use((req, res, next) => {
   // Public endpoints
   if (req.path === "/api/auth/status" || req.path === "/api/auth" || req.path === "/health" || req.path.startsWith("/health") || req.path === "/vnc/status" || req.path === "/website" || req.path.startsWith("/website/")) return next();
   // Session token from a password or pattern login. Reads (GET/HEAD: media,
-  // pages) accept the httpOnly cookie; actions need the x-xdl-session header,
+  // pages) accept the httpOnly cookie; actions need the x-schlorp-session header,
   // which a form or page on another origin/port cannot send (CSRF).
   const cookies = parseCookies(req.headers.cookie);
-  const headerOk = patternAuth.validSession(req.headers["x-xdl-session"]);
+  const headerOk = patternAuth.validSession(req.headers["x-schlorp-session"]);
   const cookieOk = patternAuth.validSession(cookies[sessionCookieName(req)]);
   const isRead = req.method === "GET" || req.method === "HEAD";
   const authed = headerOk || (isRead && cookieOk);
@@ -871,17 +872,17 @@ app.use((req, res, next) => {
     return next();
   }
   // Unauthenticated page GET → serve login page (index.html). API, media and
-  // POST → JSON 401 marked X-Xdl-Auth, so the page notices its session ended
+  // POST → JSON 401 marked X-Schlorp-Auth, so the page notices its session ended
   // (idle logout on the server, restart) and shows the login instead of
   // quietly failing to load videos.
-  res.setHeader("X-Xdl-Auth", "required");
+  res.setHeader("X-Schlorp-Auth", "required");
   // Opening a page in the browser (address bar, link, reload — even
   // /media/?f=… which looks like a file path) always gets the page, so the
   // logged-out view shows instead of a JSON error.
   const navigation = req.headers["sec-fetch-mode"] === "navigate" || req.headers["sec-fetch-dest"] === "document";
   const fileOrApi = req.path.startsWith("/api/") || /^\/media\/./.test(req.path);
   if (req.method === "GET" && (navigation || !fileOrApi)) {
-    res.removeHeader("X-Xdl-Auth");
+    res.removeHeader("X-Schlorp-Auth");
     const distIndex = path.join(webDistDir, "index.html");
     return fsSync.existsSync(distIndex) ? res.sendFile(distIndex) : res.status(503).send("web/dist not built");
   }
@@ -899,7 +900,7 @@ app.use("/media", (req, res, next) => {
   if ((req.method === "GET" || req.method === "HEAD") && String(req.query?.download || "") === "1") {
     let base = "";
     try { base = path.basename(decodeURIComponent(req.path)); } catch {}
-    if (base && base !== ".xdl-vault.json") res.attachment(base);
+    if (base && !isHiddenMetaName(base)) res.attachment(base);
   }
   next();
 });
@@ -936,7 +937,7 @@ app.use("/media", async (req, res, next) => {
     res.type(type || path.extname(realName) || "application/octet-stream");
     res.setHeader("Accept-Ranges", "bytes");
     res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("X-Xdl-Locked", "1");
+    res.setHeader("X-Schlorp-Locked", "1");
     let start = 0;
     let end = total - 1;
     if (req.headers.range && total > 0) {
@@ -1082,11 +1083,11 @@ async function listMediaDir(resolved, flat) {
     });
     for (const it of items) delete it.mtimeMs;
   }
-  // Filter out .xdlstack files from the listing (both branches), plus the
+  // Filter out .schlorpstack files from the listing (both branches), plus the
   // media vault and in-flight encrypt/decrypt/upload temp files (plan 039).
   for (let i = items.length - 1; i >= 0; i--) {
     const n = items[i].name;
-    if (/\.xdlstack$/i.test(n) || n === ".xdl-vault.json" || /^\..+\.(xenc|xdec|xupl)-[0-9a-f]{8}$/.test(n)) items.splice(i, 1);
+    if (STACK_FILE_RE.test(n) || isHiddenMetaName(n) || /^\..+\.(xenc|xdec|xupl)-[0-9a-f]{8}$/.test(n)) items.splice(i, 1);
   }
   // Lock state (plan 039): encrypted files report their plain size and the
   // creation time stored in the header.
@@ -1124,7 +1125,7 @@ async function listMediaDir(resolved, flat) {
     const poster = posterByStem.get(key);
     it.thumb = poster ? (poster.rel || poster.name) : null;
   }
-  // Stack member annotation: sibling .xdlstack membership for non-flat (same
+  // Stack member annotation: sibling .schlorpstack membership for non-flat (same
   // folder) and flat (per-folder stack files along the walk).
   try {
     const stackMap = await collectStacksForListing(resolved, flat);
@@ -1477,7 +1478,7 @@ async function deleteMediaFileFully(fullPath) {
     if (mutated) await saveMediaorder();
   } catch {}
   // Prune from sibling stacks (best-effort): strip the deleted filename
-  // from any .xdlstack file in the same folder. A lone file is not a
+  // from any .schlorpstack file in the same folder. A lone file is not a
   // stack: release it and drop the stack file.
   try {
     const dir = path.dirname(fullPath);
@@ -1702,7 +1703,7 @@ async function cleanupMoveSidecar(oldRel, newRel) {
     }
     if (mutated) await saveMediaorder();
   } catch {}
-  // Stacks — strip the moved basename from any .xdlstack in the source
+  // Stacks — strip the moved basename from any .schlorpstack in the source
   // folder and dissolve stacks left with <=1 member (delete-path logic).
   try {
     const dir = path.dirname(resolveMoveSource(oldRel, mediaDir));
@@ -1740,7 +1741,7 @@ app.post("/api/media/move", async (req, res) => {
     const results = [];
     let moved = 0;
     // Stack-aware move: a stack whose members ALL move out of the same
-    // source folder travels with them — its .xdlstack file moves first so
+    // source folder travels with them — its .schlorpstack file moves first so
     // the pile re-forms in the target instead of dissolving, and no removal
     // notice applies. Partially-selected stacks keep the strip/dissolve
     // behavior via cleanupMoveSidecar below. A candidate only auto-moves
@@ -2227,7 +2228,7 @@ app.get("/api/setup/state", async (_req, res) => {
       for (const en of entries) {
         if (en.name.startsWith(".") || en.isSymbolicLink()) continue;
         if (en.isDirectory()) { folders += 1; stack.push(path.join(dir, en.name)); continue; }
-        if (!en.isFile() || /\.xdlstack$/i.test(en.name)) continue;
+        if (!en.isFile() || STACK_FILE_RE.test(en.name)) continue;
         files += 1;
         if (mediaCrypto.isCodeName(en.name)) encrypted += 1;
       }
@@ -2813,8 +2814,8 @@ app.post("/api/playlists/:id/toggle", async (req, res) => {
     return res.status(500).json({ ok: false, error: msg });
   }
 });
-// --- Stacks (.xdlstack sibling files) ---
-// Each stack is a sibling JSON file `media/<folder>/<name>.xdlstack` grouping
+// --- Stacks (.schlorpstack sibling files) ---
+// Each stack is a sibling JSON file `media/<folder>/<name>.schlorpstack` grouping
 // bare filenames from that same folder (sibling rule). No central store.
 const STACK_LIMIT_PER_FOLDER = 100;
 const STACK_LIMIT_ITEMS = 5000;
@@ -2823,19 +2824,19 @@ function normalizeStackName(raw) {
   if (!s) throw new Error("stack name required");
   if (s.length > 80) throw new Error("stack name too long (max 80)");
   if (/[\n\r/\\]/.test(s)) throw new Error("invalid stack name");
-  if (/\.xdlstack$/i.test(s)) throw new Error("invalid stack name");
+  if (STACK_FILE_RE.test(s)) throw new Error("invalid stack name");
   return s;
 }
 function normalizeStackItem(raw) {
   const s = String(raw || "").trim().replace(/\\/g, "/");
   if (!s) throw new Error("item required");
   if (s.includes("/") || s.includes("..") || s.startsWith(".")) throw new Error("invalid item");
-  if (s.endsWith(".xdlstack")) throw new Error("stack files cannot be items");
+  if (STACK_FILE_RE.test(s)) throw new Error("stack files cannot be items");
   return s;
 }
 function stackFilePath(dir, id) {
   const base = String(id || "").trim();
-  if (!/^[^/\\]+\.xdlstack$/i.test(base)) throw new Error("invalid stack id");
+  if (/[/\\]/.test(base) || !STACK_FILE_RE.test(base)) throw new Error("invalid stack id");
   return path.join(dir, base);
 }
 function parseStackFile(raw) {
@@ -2876,10 +2877,11 @@ async function readStacksInFolder(dir) {
   let entries;
   try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch (e) { if (e && e.code === "ENOENT") return out; throw e; }
   for (const entry of entries) {
-    if (!entry.isFile() || !/\.xdlstack$/i.test(entry.name)) continue;
+    if (!entry.isFile() || !STACK_FILE_RE.test(entry.name)) continue;
     try {
-      const parsed = parseStackFile(await fs.readFile(path.join(dir, entry.name), "utf8"));
-      out.push({ id: entry.name, name: parsed.name, items: parsed.items, count: parsed.items.length });
+      const name = await adoptLegacyStackFile(dir, entry.name);
+      const parsed = parseStackFile(await fs.readFile(path.join(dir, name), "utf8"));
+      out.push({ id: name, name: parsed.name, items: parsed.items, count: parsed.items.length });
     } catch {}
   }
   return out;
@@ -2891,10 +2893,11 @@ async function collectStacksForListing(resolved, flat) {
     try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
     const stacks = [];
     for (const entry of entries) {
-      if (!entry.isFile() || !/\.xdlstack$/i.test(entry.name)) continue;
+      if (!entry.isFile() || !STACK_FILE_RE.test(entry.name)) continue;
       try {
-        const parsed = parseStackFile(await fs.readFile(path.join(dir, entry.name), "utf8"));
-        stacks.push({ id: entry.name, name: parsed.name, members: new Set(parsed.items) });
+        const name = await adoptLegacyStackFile(dir, entry.name);
+        const parsed = parseStackFile(await fs.readFile(path.join(dir, name), "utf8"));
+        stacks.push({ id: name, name: parsed.name, members: new Set(parsed.items) });
       } catch {}
     }
     if (stacks.length) map.set(relKey, stacks);
@@ -2937,7 +2940,7 @@ app.post("/api/stacks", async (req, res) => {
       if (!stat || !stat.isFile()) throw new Error(`file not found: ${item}`);
       items.push(item);
     }
-    const id = `${name}.xdlstack`;
+    const id = `${name}${STACK_EXT}`;
     await writeStackFile(dir, id, name, items);
     const stack = await readStackFile(dir, id);
     return res.status(201).json({ ok: true, stack });
@@ -2959,7 +2962,7 @@ app.patch("/api/stacks/:id", async (req, res) => {
     if (!stat || !stat.isFile()) return res.status(404).json({ ok: false, error: "stack not found" });
     const stacks = await readStacksInFolder(dir);
     if (stacks.some((s) => s.id !== id && s.name.toLowerCase() === name.toLowerCase())) return res.status(409).json({ ok: false, error: "stack name already exists in this folder" });
-    const newId = `${name}.xdlstack`;
+    const newId = `${name}${STACK_EXT}`;
     await withStacksFile(dir, async () => {
       const parsed = parseStackFile(await fs.readFile(oldPath, "utf8"));
       const newPath = path.join(dir, newId);
@@ -3060,7 +3063,7 @@ app.delete("/api/stacks/:id/items", async (req, res) => {
     return res.status(500).json({ ok: false, error: msg });
   }
 });
-// Move a whole stack (plan 032+): the .xdlstack file travels together with
+// Move a whole stack (plan 032+): the .schlorpstack file travels together with
 // all of its member files (plus poster companions) into the target folder,
 // so the pile re-forms there instead of dissolving in the source.
 // Pre-validates every collision before moving anything.
@@ -3100,7 +3103,7 @@ app.post("/api/stacks/:id/move", async (req, res) => {
     if (!plan.length) return res.status(400).json({ ok: false, error: "no movable files in stack" });
     await fs.mkdir(targetDir, { recursive: true });
     // Stack file first: per-file sidecar cleanup below strips the moved
-    // basename from every .xdlstack left in the source folder (other stacks
+    // basename from every .schlorpstack left in the source folder (other stacks
     // the file also belongs to) — the moved stack is already gone from there.
     await fs.rename(full, path.join(targetDir, id));
     const moved = [];
@@ -3140,7 +3143,7 @@ app.post("/api/stacks/:id/move", async (req, res) => {
   }
 });
 // --- GIF → MP4 streaming conversion (cache in tmp, single-flight per key) ---
-const gifCacheDir = path.join(require("os").tmpdir(), "xdl-gifcache");
+const gifCacheDir = path.join(require("os").tmpdir(), "schlorp-gifcache");
 const gifInFlight = new Map();
 const { spawn } = require("child_process");
 const crypto = require("crypto");
@@ -3215,7 +3218,7 @@ app.get("/api/gifvideo", async (req, res) => {
 // `attached pic` stream). No frame extraction, no transcoding: ffprobe detects
 // the attached-pic stream, ffmpeg copies its bytes out with `-c copy`.
 // Files without an embedded thumbnail → 404 so the client falls back to icon.
-const thumbCacheDir = path.join(require("os").tmpdir(), "xdl-thumbcache");
+const thumbCacheDir = path.join(require("os").tmpdir(), "schlorp-thumbcache");
 const thumbInFlight = new Map();
 const THUMB_VIDEO_EXTS = new Set(
   ["mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "3gp", "flv", "ts", "m2ts", "wmv", "ogv"]
@@ -4006,7 +4009,7 @@ let crawlAllState = null;
 
 async function selfPost(pathname, body) {
   const headers = { "Content-Type": "application/json" };
-  headers["x-xdl-internal"] = INTERNAL_MEDIA_TOKEN; // loopback-only internal auth
+  headers["x-schlorp-internal"] = INTERNAL_MEDIA_TOKEN; // loopback-only internal auth
   const r = await fetch(`http://127.0.0.1:${port}${pathname}`, { method: "POST", headers, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.ok === false) throw new Error(j.error || `HTTP ${r.status}`);
@@ -4815,7 +4818,7 @@ wss = new WebSocketServer({
       }
       if (!isPanelProtected()) return done(true);
       const cookies = parseCookies(req.headers.cookie);
-      if (patternAuth.validSession(cookies[sessionCookieName(req)]) || patternAuth.validSession(req.headers["x-xdl-session"])) return done(true);
+      if (patternAuth.validSession(cookies[sessionCookieName(req)]) || patternAuth.validSession(req.headers["x-schlorp-session"])) return done(true);
       return done(false, 401, "Unauthorized");
     } catch {
       return done(false, 401, "Unauthorized");

@@ -1,6 +1,6 @@
 # 029 — Playlist: stack badge + expand in place (same pile logic as folders)
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`).
 > Date: 2026-09-21. Status: **Plan only**.
 > Scope: playlist (saved list) grid view shows only added files, badges stack members, expands a stack in place using the existing folder pile machinery. List view stays flat. Playlist grid reorder moves by tile unit (whole stack moves together). No download/queue/scan change.
 
@@ -8,7 +8,7 @@
 
 ## 1. Objective
 
-Playlists (`.playlists.json`, "saved lists") and stacks (`.xdlstack` piles) are disconnected today:
+Playlists (`.playlists.json`, "saved lists") and stacks (`.schlorpstack` piles) are disconnected today:
 
 * playlist item = `{key: "folder/file.mp4"}` flat ref (`web/src/store/PlaylistsContext.jsx:66-76`).
 * stacks are per-folder, grid-only, explicitly disabled in playlist view (`Media.jsx:340`: `folderStacks = isGrid && !inPlaylistView ? ... : []`, `Media.jsx:1991-1993`: playlist `gridVisible` returns flat files).
@@ -66,7 +66,7 @@ Today playlist order = `items[]` insertion order (`applyViewOrder` returns `base
 | `test/` | playlist order endpoint + `moveKeys` block-move unit tests (existing `node --test` suite, no live browser) |
 | `plans/029-playlist-stack-expansion.md` | This plan |
 
-No `.xdlstack` format change, no `.playlists.json` item schema change (still `{key, addedAt}`), no scan/queue/sync change.
+No `.schlorpstack` format change, no `.playlists.json` item schema change (still `{key, addedAt}`), no scan/queue/sync change.
 
 ## 5. Implementation steps
 

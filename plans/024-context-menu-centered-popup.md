@@ -1,6 +1,6 @@
 # 024 — Media grid context menu as a centered popup with a full stacks grid (mobile-friendly)
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`, `web/src/components/MediaContextMenu.jsx`, `web/src/styles.css`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`, `web/src/components/MediaContextMenu.jsx`, `web/src/styles.css`).
 > Started: 2026-09-19. Status: **PLANNED** (awaiting implementation approval).
 > Scope: the media grid right-click context menu only — reposition from a cursor-anchored box to a **window-fixed, screen-centered popup**, and give the add-to-stack section a proper grid with room to breathe. No backend/API change, no change to menu actions or their handlers, no list/playlist view, no PlaylistHoverMenu, no FileViewer.
 

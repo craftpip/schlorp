@@ -7,7 +7,7 @@ const path = require("path");
 const { createCompareStore, normRel } = require("../../scan-videos/media-compare");
 
 async function freshStore() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "xdl-compare-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "schlorp-compare-"));
   const file = path.join(dir, ".mediacompare.json");
   return { file, store: createCompareStore({ file }), cleanup: () => fs.rm(dir, { recursive: true, force: true }) };
 }

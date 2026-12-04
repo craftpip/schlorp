@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-16
 **Status:** Planned — all open decisions approved, UI coverage expanded + verified against real source
-**Scope:** Add automated tests for the entire xdl codebase — backend pure modules, download engines, HTTP/WS API, queue worker, sync daemon, the React SPA (`web/`) including **app design logic** (auth/decoy state machine, routing, fetch wrapper, WS reconnect, localStorage persistence) and the **FileViewer / media-explorer logic in full**, plus the legacy inline-SPA HTML pages (`index.html`, `scan-saved.html`, `landing/`).
+**Scope:** Add automated tests for the entire schlorp codebase — backend pure modules, download engines, HTTP/WS API, queue worker, sync daemon, the React SPA (`web/`) including **app design logic** (auth/decoy state machine, routing, fetch wrapper, WS reconnect, localStorage persistence) and the **FileViewer / media-explorer logic in full**, plus the legacy inline-SPA HTML pages (`index.html`, `scan-saved.html`, `landing/`).
 
 ## Goal
 
@@ -11,7 +11,7 @@ Give the whole project a CI-runnable test suite. Today the only test is `test/pr
 1. **Pure logic** — every exported function in `scan-videos/*` and `queue.js`, plus extractable helpers in `sync-saved-downloads.js`.
 2. **Engine internals** — scoring, prioritization, hint extraction, file-naming, byte-range/HLS logic via fixtures + a local fixture HTTP server.
 3. **HTTP API + WebSocket** — real subprocess server on an ephemeral port with isolated temp state dirs; every route's 2xx/4xx contract (browser-less via the approved `QUEUE_STUB_RUNNER` hook).
-4. **React SPA design logic** — the auth/decoy state machine, `window.fetch` auth wrapper, per-route guards, WS health, `xdl_*`/`haven_*` localStorage keys, and auto-logout timers.
+4. **React SPA design logic** — the auth/decoy state machine, `window.fetch` auth wrapper, per-route guards, WS health, `schlorp_*`/`haven_*` localStorage keys, and auto-logout timers.
 5. **React views/stores/components** — all four stores' behavior, five views' render+fetch flows, and the full **FileViewer** playback/navigation/delete/transfer/playlist/context-menu matrix.
 6. **Legacy HTML apps** — inline scripts executed inside jsdom with mocked fetch/WebSocket.
 7. **Coverage reporting** — Node's built-in coverage for backend, Vitest for `web/` (floor 70% approved).
@@ -32,7 +32,7 @@ Constraints: Node `v20.20.2`, CommonJS at root, ESM in `web/`, no test tooling t
 | D6 | React tests | Vitest + `@testing-library/react` + `@testing-library/jest-dom` + `@testing-library/user-event` + jsdom as deps in `web/` → `npm test` runs `vitest run` | approved |
 | D7 | Legacy HTML tests | jsdom harness loading the actual inline scripts with stub globals | approved |
 | D8 | Coverage floor | 70% lines acceptable | approved |
-| D9 | Browser/ffmpeg paths | Skipped unless `XDL_LIVE=1`; manual in Docker+VNC+ffmpeg | approved |
+| D9 | Browser/ffmpeg paths | Skipped unless `SCHLORP_LIVE=1`; manual in Docker+VNC+ffmpeg | approved |
 
 **web/ scripts (package.json `web/`):** `"test":"vitest run"`, `"test:watch":"vitest"`, `"test:cov":"vitest run --coverage"`, vitest config `test:{environment:'jsdom', setupFiles:'./test/setup.js'}`.
 **Root scripts:** `"test:cov":"node --test --experimental-test-coverage test/"`, `"test:ui":"npm --prefix web test"`, `"test:all":"node --test test/ && npm --prefix web test"`.
@@ -42,7 +42,7 @@ Constraints: Node `v20.20.2`, CommonJS at root, ESM in `web/`, no test tooling t
 ## Architecture / test layout
 
 ```
-/www1/xdl/
+/www1/schlorp/
   test/
     helpers/
       make-fake-page.js        # page mock: evaluate executes callbacks in a sandbox
@@ -69,7 +69,7 @@ Constraints: Node `v20.20.2`, CommonJS at root, ESM in `web/`, no test tooling t
       scan-saved-page.test.js  # scan-saved.html
       landing.test.js
     e2e/
-      live.manual.test.js      # skipped unless XDL_LIVE=1
+      live.manual.test.js      # skipped unless SCHLORP_LIVE=1
   web/
     test/
       setup.js
@@ -142,14 +142,14 @@ Nothing imports the root `queue.js` (orphaned dead code; api-server has its own 
 
 ## HTTP API + WebSocket test matrix — `test/api/`
 
-Harness `startTestApiServer()`: spawn `node api-server.js` child with `PORT=0` + temp `SAVED_SYNC_STATE_FILE`/`SAVED_SYNC_QUEUE_FILE`/`XDL_WEB_QUEUE_FILE`, temp `media/`, `UI_PANEL_PASSWORD=testpass`, `HEADLESS=true`, `API_HEADLESS=true`, and **`QUEUE_STUB_RUNNER=1`** for the queue suites. Parse real port from "API server listening on http://localhost:<port>"; wait for `/health` 200. `stopTestApiServer()`: SIGTERM + wait exit.
+Harness `startTestApiServer()`: spawn `node api-server.js` child with `PORT=0` + temp `SAVED_SYNC_STATE_FILE`/`SAVED_SYNC_QUEUE_FILE`/`SCHLORP_WEB_QUEUE_FILE`, temp `media/`, `UI_PANEL_PASSWORD=testpass`, `HEADLESS=true`, `API_HEADLESS=true`, and **`QUEUE_STUB_RUNNER=1`** for the queue suites. Parse real port from "API server listening on http://localhost:<port>"; wait for `/health` 200. `stopTestApiServer()`: SIGTERM + wait exit.
 
 ### `health-auth.test.js`
 - `/health` → `{ok,shuttingDown,busy,browserReady,accountBrowsersReady,manualBrowsers}`.
-- Auth matrix: no password → `{protected:false}`; with password → 401 without creds; `x-panel-password` header / `?password=` / `xdl_session` cookie; wrong password 401; logout clears.
+- Auth matrix: no password → `{protected:false}`; with password → 401 without creds; `x-panel-password` header / `?password=` / `schlorp_session` cookie; wrong password 401; logout clears.
 
 ### `media.test.js`
-- GET `/api/media` (folder listing, `flat=1`, `.xdlstack` excluded, item shape, 400 bad folder); `/api/mediadims`; `/api/mediaorder` GET/PUT sanitize (`\`, leading `.`, `..`, dedupe, cap 20000, 400 missing array).
+- GET `/api/media` (folder listing, `flat=1`, `.schlorpstack` excluded, item shape, 400 bad folder); `/api/mediadims`; `/api/mediaorder` GET/PUT sanitize (`\`, leading `.`, `..`, dedupe, cap 20000, 400 missing array).
 - DELETE `/api/media` prune (playlists/dims/mediaorder/stacks), 400 path-escape, 404.
 - `/api/playlists` CRUD + toggle/items (409 dup, 400 full, 404, enrich `missing`); `/api/stacks` CRUD + items + dissolve-on-≤1.
 - `/api/gifvideo` (400 not-gif, 503 no-ffmpeg); `/api/mediathumb` (400 no key, 404 not video, 503 no-ffmpeg).
@@ -170,13 +170,13 @@ Harness `startTestApiServer()`: spawn `node api-server.js` child with `PORT=0` +
 ## UI test matrix — `web/` (expanded per user request; verified against real source)
 
 ### `test/setup.js`
-`import '@testing-library/jest-dom'`; afterEach: unmount, reset `window.fetch`, clear localStorage/sessionStorage, remove `window._xdlFetchPatched` + restore original fetch so the App patch is re-testable, stub `WebSocket`.
+`import '@testing-library/jest-dom'`; afterEach: unmount, reset `window.fetch`, clear localStorage/sessionStorage, remove `window._schlorpFetchPatched` + restore original fetch so the App patch is re-testable, stub `WebSocket`.
 
 ### `lib.test.js` — app design primitives
-- **api.js `request`**: `x-panel-password` header from localStorage `xdl_panel_pw`; error extraction (`json.error` > `json.message` > text > `HTTP N`); blob mode; onChunk; 2xx parse.
+- **api.js `request`**: `x-panel-password` header from localStorage `schlorp_panel_pw`; error extraction (`json.error` > `json.message` > text > `HTTP N`); blob mode; onChunk; 2xx parse.
 - **api.js `requestStream`**: mock ReadableStream emitting real `#chunk#`…`#field#` framing → `lambda`→onChunk / `progress`→onProgress; **partial-frame buffering across reads**; ≥400 JSON error parse; null-body error.
 - **ws.js `useWebSocket`**: `{connected,lastMessage,send}`; connect→`connected:true` + backoff reset 1000; `onclose` reconnect delay `min(retry,10000)` then `×1.5` capped 10000; `onerror`→`ws.close()`; invalid JSON swallowed; `send` guarded JSON; unmount sets closed + clears timer (**no reconnect**); `path` change re-runs.
-- **App fetch patch**: applied exactly once (`window._xdlFetchPatched`); injects **both** `x-panel-password` and `x-admin-password` from `xdl_admin_pw`/`xdl_panel_pw`; preserved options/headers merge; subsequent patch-mount does not double-wrap.
+- **App fetch patch**: applied exactly once (`window._schlorpFetchPatched`); injects **both** `x-panel-password` and `x-admin-password` from `schlorp_admin_pw`/`schlorp_panel_pw`; preserved options/headers merge; subsequent patch-mount does not double-wrap.
 - **router.js**: `navigateTo` hash behavior.
 
 ### `stores.test.jsx` — verified context behavior
@@ -188,15 +188,15 @@ Harness `startTestApiServer()`: spawn `node api-server.js` child with `PORT=0` +
 - **Boot**: fetch hits `/api/auth/status`; `{protected:false}` → authed instantly; protected + no stored pw → decoy; protected + stored pw → auto-POST `/api/auth` to validate; fetch failure → treated as unprotected. `auth.checking` → blank loading screen.
 - **Decoy "Memo"**: renders todo list seeded from defaults when localStorage `haven_todos_v1`/`haven_todo_groups_v1` empty; persist on add/toggle/clear-done; filters All/To do/Done with live counts; group filter chips; add task (new group auto-added if typed); add group; remove group → tasks moved to Inbox + confirm() (stub); progress bar pct; `document.title === "Memo"`.
 - **Login entrance**: Ctrl+Shift+L opens modal (logged-out+protected); Esc closes; **5 clicks on the decoy footer** also opens it.
-- **Successful login**: POST `/api/auth {password}` → `j.ok` → sets localStorage `xdl_admin_pw` + `xdl_panel_pw` + `xdl_last_activity`, swaps to schlorp shell. Wrong password → `j.error || "Invalid password"` shown, no keys set.
-- **Auto-logout**: touch events (keydown/click/mousedown/touchstart/scroll) write `xdl_last_activity`; 30s interval check; **>600000 ms → `doLogout()`** (POST `/api/auth/logout`, clears `xdl_admin_pw`/`xdl_panel_pw`/`xdl_last_activity`, returns to decoy). Fake timers.
+- **Successful login**: POST `/api/auth {password}` → `j.ok` → sets localStorage `schlorp_admin_pw` + `schlorp_panel_pw` + `schlorp_last_activity`, swaps to schlorp shell. Wrong password → `j.error || "Invalid password"` shown, no keys set.
+- **Auto-logout**: touch events (keydown/click/mousedown/touchstart/scroll) write `schlorp_last_activity`; 30s interval check; **>600000 ms → `doLogout()`** (POST `/api/auth/logout`, clears `schlorp_admin_pw`/`schlorp_panel_pw`/`schlorp_last_activity`, returns to decoy). Fake timers.
 - **Esc+Backquote**: holding **both Escape and Backquote** together (keydown) → immediate logout, then cleared on keyup/blur. (NOT a timer reset — verified.)
 - **Shell chrome**: schlorp logo (`/logo.png`), health dot (busy→amber / browserReady→green / else gray), Logout button, NavLinks Dashboard/Media/Collections/Profiles/Settings + `/api/media`/`?` fallback routes; `hasFlagged` warning icon on Collections when `/sync-config` poll (5s) shows a **configured** savedList row `paused:true`. `*` route → dashboard.
 - **WS health**: raw `/ws` socket updates `health` from `{type:"health"}`; bad JSON swallowed.
 
 ### `views.test.jsx`
 - **Dashboard**: queue snapshot render from mocked `/queue`; download form POSTs streaming-friendly `/download` and parses `#chunk#` lines incl. final `Downloaded media to:`; addMany; health wall.
-- **Media** (explorer, 2669 lines — behavior level): renders `/api/media` (folder groups + flat); search `?q=`/`?mode=` (default `filename`); grid/list toggle persisted `xdl.gridview` (default grid); multi-select `Map<relPath,item>` + bulk ops; folder nav + `directoryList`; `crewReorderMode`; upload mode (drag-drop to `/api/media`, category, limit-exceeded, per-file results); gatekeeper valve `xdl.media.gatekeeper.valve`; preview opens FileViewer; mediaorder PUT; per-item mediathumb calls; delete confirm → DELETE `/api/media`; rename; move; stacks/playlist context menu wiring.
+- **Media** (explorer, 2669 lines — behavior level): renders `/api/media` (folder groups + flat); search `?q=`/`?mode=` (default `filename`); grid/list toggle persisted `schlorp.gridview` (default grid); multi-select `Map<relPath,item>` + bulk ops; folder nav + `directoryList`; `crewReorderMode`; upload mode (drag-drop to `/api/media`, category, limit-exceeded, per-file results); gatekeeper valve `schlorp.media.gatekeeper.valve`; preview opens FileViewer; mediaorder PUT; per-item mediathumb calls; delete confirm → DELETE `/api/media`; rename; move; stacks/playlist context menu wiring.
 - **Saved**: collections render; crawl-all → POST `/collections/crawl-all`; scan-saved results (ids/urls/meta); sync-queue add/remove/clear; gap controls; resume.
 - **Profiles**: GET `/accounts` table; create POST `/accounts`; delete; default-reset rejection; cdp/status button; open-browser; config save.
 - **Settings**: GET `/api/config` → 6 groups + var metadata; POST save allowlisted vars only (unknown/newline error surfaced).
@@ -204,15 +204,15 @@ Harness `startTestApiServer()`: spawn `node api-server.js` child with `PORT=0` +
 ### `components.test.jsx` — FileViewer (full matrix; props `{src,title,filePath,url,file,viewable,idx,onPrev,onNext,onGoto,onClose,onDeleted}`)
 **Pure helpers:** `parseFolderBase` (split at `/media/`, folder/base); `toMediaUrlLocal` (path rules: `/media/` slice, leading-slash add); `deriveTitleLocal` (filename regex `-\d+\.[a-z0-9]+$` strip + `[-_]+`→space + 60-char ellipsis; URL-path decode fallback; hostname fallback; invalid URL passthrough).
 
-**Media type detection:** extension→video/audio/image/gif/pdf/text; MIME fallback via metadata load when extension ambiguous; `viewMode` auto/blob/stream persistence (`xdl.fileview.viewmode`); GIF-as-video toggle (`xdl.fileview.gifasvideo`).
+**Media type detection:** extension→video/audio/image/gif/pdf/text; MIME fallback via metadata load when extension ambiguous; `viewMode` auto/blob/stream persistence (`schlorp.fileview.viewmode`); GIF-as-video toggle (`schlorp.fileview.gifasvideo`).
 
-**Playback:** play/pause + toggle; seek granularity `seekBase` (zoom 33 / slow 32 / seekframes 33 / normal 1000), frame-by-frame in seekframes (`hasSeekFrames`); rate menu 0.25–2 (`xdl.fileview.rate`); mute+unmute with volume restore (`xdl.fileview.muted`); loop toggle (`xdl.fileview.loop`); endMode cycle next→repeat→random→none (`xdl.fileview.endmode`); countdown-to-next on end; flash-on-end (`xdl.fileview.flash`); buffered rendering; duration/currentTime synced; `doesMediaHaveAudio`/`noAudioTrack`; audio-track + video-track enumeration/selection; output-audio-device change via `navigator.mediaDevices.enumerateDevices`; HLS source path.
+**Playback:** play/pause + toggle; seek granularity `seekBase` (zoom 33 / slow 32 / seekframes 33 / normal 1000), frame-by-frame in seekframes (`hasSeekFrames`); rate menu 0.25–2 (`schlorp.fileview.rate`); mute+unmute with volume restore (`schlorp.fileview.muted`); loop toggle (`schlorp.fileview.loop`); endMode cycle next→repeat→random→none (`schlorp.fileview.endmode`); countdown-to-next on end; flash-on-end (`schlorp.fileview.flash`); buffered rendering; duration/currentTime synced; `doesMediaHaveAudio`/`noAudioTrack`; audio-track + video-track enumeration/selection; output-audio-device change via `navigator.mediaDevices.enumerateDevices`; HLS source path.
 
 **Navigation/teardown:** onPrev/onNext (disabled at 0/last when `viewable` bounded), onGoto(idx), onClose; `onDeleted` fired after successful delete AND after transfer.
 
 **Delete/transfer/playlists:** context menu at x/y with actions; delete → ConfirmModal → DELETE `/api/media` → onDeleted; transfer → PromptModal (target folder) → move endpoint → onDeleted; add-to-playlist → PlaylistHoverMenu → `addItem`/`toggleItem`; remove-from-playlist.
 
-**UI chrome:** fullscreen enter/exit + error path; Esc exits fullscreen + closes modal; ShortcutsHelp open/close; zoom in/out/reset (`xdl.fileview.zoom`); status + `mediaError`/`loadFailed` fallback UI.
+**UI chrome:** fullscreen enter/exit + error path; Esc exits fullscreen + closes modal; ShortcutsHelp open/close; zoom in/out/reset (`schlorp.fileview.zoom`); status + `mediaError`/`loadFailed` fallback UI.
 
 ### Other components
 - **MediaContextMenu** (`{menu,onClose,stacks,selCount,onStack,onOpen,onDelete,onAddToStack,onRename,onUnstack,onRemoveFromStack}`): null→no render; `menu={entry,stackId}`; pile vs file vs **selection count wins** (`selCount>1`); `memberOf` = entry `it.stacks` ids + pile's own `stackId`; list split **own stacks first, then ≤5 rest**, divider between; disabled rules: "Stack N items" disabled at <2, "add to stack" at <1; Open/Delete always; pile-only Rename/Unstack (keep files)/Remove-from-stack; non-pile w/ stackId → Remove-from-stack; `stopPropagation` on click.
@@ -227,7 +227,7 @@ Harness `startTestApiServer()`: spawn `node api-server.js` child with `PORT=0` +
 Harness `legacy-app.js`: `new JSDOM(html, {runScripts:'dangerously', url:'http://localhost:6767/'})`; stub globals (`fetch`, `WebSocket`, `navigator.clipboard`, localStorage) via `beforeParse`; extract inline `<script>` text and eval so page functions are reachable.
 
 ### `legacyspa.test.js` (`index.html`)
-`parseDownloadedPaths` (`/^Downloaded media to:\s+(.+)$/`), `parseLinks`, `isPostUrl`/`filterPostUrls` (`/^\/(p|reel|tv)\//`), `domainOf`, `formatBytes`, `formatDate`, `novncUrl` (port 6778), `createQueueItemsFromInput`; view routing (dashboard/saved/sync/profiles/media/console); mocked fetch flows: `refreshHealth`, profiles table, `/download` streaming → `parseDownloadedPaths`, `svForm` → `/scan-saved`; localStorage `xdl.queue.v1` round-trip.
+`parseDownloadedPaths` (`/^Downloaded media to:\s+(.+)$/`), `parseLinks`, `isPostUrl`/`filterPostUrls` (`/^\/(p|reel|tv)\//`), `domainOf`, `formatBytes`, `formatDate`, `novncUrl` (port 6778), `createQueueItemsFromInput`; view routing (dashboard/saved/sync/profiles/media/console); mocked fetch flows: `refreshHealth`, profiles table, `/download` streaming → `parseDownloadedPaths`, `svForm` → `/scan-saved`; localStorage `schlorp.queue.v1` round-trip.
 
 ### `scan-saved-page.test.js` (`scan-saved.html`)
 `parseEndUrls`, `renderList` (textContent-safe), `setMeta`, form submit success/error, button re-enable in `finally`.
@@ -238,7 +238,7 @@ Install toggles + copy buttons via `navigator.clipboard`; easter-egg handlers do
 ---
 
 ## E2E / manual tier — `test/e2e/live.manual.test.js`
-Gated behind `XDL_LIVE=1`; Docker + VNC + ffmpeg only: `buildBrowserFromLocalProfile`, `run()` on fixture Reddit/IG URL, `muxVideoAndAudio` audio path. Documented manual steps; skipped by default.
+Gated behind `SCHLORP_LIVE=1`; Docker + VNC + ffmpeg only: `buildBrowserFromLocalProfile`, `run()` on fixture Reddit/IG URL, `muxVideoAndAudio` audio path. Documented manual steps; skipped by default.
 
 ---
 
@@ -251,7 +251,7 @@ Gated behind `XDL_LIVE=1`; Docker + VNC + ffmpeg only: `buildBrowserFromLocalPro
 | `test/helpers/temp-state.js` | `withTempState(fn)` — mkdtemp + env set/restore in `finally` |
 | `test/helpers/api-server-harness.js` | spawn/stop api-server subprocess; parse port; health pump; sets `QUEUE_STUB_RUNNER=1` |
 | `test/helpers/legacy-app.js` | jsdom loader for the 3 HTML pages |
-| `web/test/setup.js` | jest-dom, fetch/WS/localStorage mocks, `_xdlFetchPatched` reset |
+| `web/test/setup.js` | jest-dom, fetch/WS/localStorage mocks, `_schlorpFetchPatched` reset |
 
 ---
 

@@ -3,7 +3,7 @@
 **Date:** 2026-09-03
 **Status:** Done
 **Scope:** Profiles/accounts → custom CDP URL per profile, live up/down status, used for downloads & collection crawls.
-**Owner:** xdl — `scan-videos/browser.js`, `scan-videos/config.js`, `api-server.js`, `web/src/views/Profiles.jsx` (+ Dashboard/Saved consumers)
+**Owner:** schlorp — `scan-videos/browser.js`, `scan-videos/config.js`, `api-server.js`, `web/src/views/Profiles.jsx` (+ Dashboard/Saved consumers)
 
 ---
 

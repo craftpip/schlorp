@@ -3,7 +3,7 @@
 **Date:** 2026-09-13
 **Status:** Implemented 2026-09-13 (plan 015 code landed in `403ee9c`), update 2026-09-13 to add inode-based move tracking (method 2, not yet implemented — see §3 update)
 **Scope:** `api-server.js` (playlist API + storage, now with inode `ino/dev` for move tracking), `web/src/views/Media.jsx` (tile/row hover button + playlist folder-like listing), `web/src/components/FileViewer.jsx` (player button below Close), new `web/src/components/PlaylistHoverMenu.jsx` + `web/src/store/PlaylistsContext.jsx` (or lib). No download/queue/scan change. No separate route/view — playlists are listed **inside the Media page** like folders (updated per 2026-09-13 user request).
-**Owner:** xdl web panel (`/media`)
+**Owner:** schlorp web panel (`/media`)
 **Depends on:** Plan 011 (flat/thumb), Plan 012 (grid tiles), Plan 014 (single-select key-based). Backward compatible — no existing API changed.
 **User request:** In the media page create playlists, add items to them. Playlist adding UI: (1) in the video player a button **below the close button** — lowest in the header stack — on **hover** it opens the playlists I created and shows options, click toggles add/remove; (2) in the media listing, when **hover on an item** it shows that button; hovering the button shows the playlist menu with which playlists the item can be put in and which it is already in. **Everything opens on hover (mouse over), not click.** Updated: playlists themselves are **listed in the Media page only, like folders** — no separate `/playlists` page/nav.
 

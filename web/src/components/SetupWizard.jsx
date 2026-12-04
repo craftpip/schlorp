@@ -10,7 +10,7 @@ import { CrackLine, strengthOf } from "./LoginUnlockCard.jsx";
 //                       panel password.
 // onDone(token) — logged in; onSkip() — use the panel without a password.
 
-const SKIP_KEY = "xdl_setup_skipped";
+const SKIP_KEY = "schlorp_setup_skipped";
 export function setupSkipped() {
   try { return localStorage.getItem(SKIP_KEY) === "1"; } catch { return false; }
 }

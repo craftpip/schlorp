@@ -1,6 +1,6 @@
 # 031 — Media: Shift+G thumbnail generation popup (missing-only / all videos)
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`) + API (`api-server.js`) + downloader (`scan-videos/download.js`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`) + API (`api-server.js`) + downloader (`scan-videos/download.js`).
 > Date: 2026-09-22. Status: **Done** (implemented 2026-09-22, awaiting user confirm).
 > Scope: current folder only, video files only, manual trigger via Shift+G. No auto-generation on folder open, no change to download-time poster logic, no change to `/api/mediathumb` fallback.
 >

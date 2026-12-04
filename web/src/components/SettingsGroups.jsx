@@ -126,7 +126,7 @@ export default function SettingsGroups() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState("");
-  const [advanced, setAdvanced] = useState(() => { try { return localStorage.getItem("xdl_settings_advanced") === "1"; } catch { return false; } });
+  const [advanced, setAdvanced] = useState(() => { try { return localStorage.getItem("schlorp_settings_advanced") === "1"; } catch { return false; } });
   const [pendingRestart, setPendingRestart] = useState([]);
   const [restarting, setRestarting] = useState("");
 
@@ -141,7 +141,7 @@ export default function SettingsGroups() {
     finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
-  useEffect(() => { try { localStorage.setItem("xdl_settings_advanced", advanced ? "1" : "0"); } catch {} }, [advanced]);
+  useEffect(() => { try { localStorage.setItem("schlorp_settings_advanced", advanced ? "1" : "0"); } catch {} }, [advanced]);
 
   const onSaved = (v, raw) => {
     setGroups((gs) => gs.map((g) => ({ ...g, vars: g.vars.map((x) => (x.key === v.key ? { ...x, value: x.type === "password" ? "" : raw, hasValue: x.type === "password" ? !!raw.trim() : raw !== "" } : x)) })));

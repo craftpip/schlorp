@@ -2,7 +2,7 @@
 
 > Range size: **100 files per range** (`MEDIA_RANGE_SIZE` in `.env`, default 100, clamped 10–5000). Served live via `GET /api/client-config` (no web rebuild needed); also editable in Settings → Core (writes `.env`).
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx` + `web/src/styles.css`, no backend change).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx` + `web/src/styles.css`, no backend change).
 > Date: 2026-09-22. Status: **Implemented** (2026-09-22: rail + minis + pile-atomic + scroll-spy in `Media.jsx`, styles in `styles.css`; `npm run lint` clean, `npm run build` OK).
 > Scope: grid view only (`?view != list`). List view unchanged.
 

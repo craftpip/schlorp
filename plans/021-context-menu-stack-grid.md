@@ -1,6 +1,6 @@
 # 021 — Media context menu: stack picker as a 3-column thumbnail grid
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`, `web/src/components/MediaContextMenu.jsx`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`, `web/src/components/MediaContextMenu.jsx`).
 > Started: 2026-09-18. Status: **PLANNED** (awaiting implementation approval).
 > Scope: the "add to stack" section of the grid context menu only. No backend/API change, no pile render, no drag-drop, no playlist menu, no list view.
 

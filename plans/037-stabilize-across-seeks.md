@@ -1,6 +1,6 @@
 # 037 — Stabilization survives seeking (1f and 1s, both directions)
 
-> Project: **xdl** — web UI (`web/src/`, React). Core change is `web/src/components/FileViewer.jsx`.
+> Project: **schlorp** — web UI (`web/src/`, React). Core change is `web/src/components/FileViewer.jsx`.
 > Date: 2026-09-26. Status: **Done — implemented, built, verified** (see §8).
 > Scope: while stabilization (subject tracking or BG tracking) is running, a seek must not break it — not in **1f** (per-frame) mode, not in **1s** mode, not backwards, not forwards, and not while holding the key (jog). Every seek path re-arms the tracker on the frame it lands on, so the picture comes back stabilized on the very first rendered frame instead of lurching, freezing, or reporting "tracking lost".
 
@@ -27,7 +27,7 @@ All of them go through `v.currentTime`, all of them fire `seeked`, and all of th
 | touch drag on the seekbar | continuous | same |
 | loop restart (`r` → Loop) | `seekTo(0)` | deliberate, existing handling stays |
 
-`1s`/`1f` is the `seekFrames` state, toggled by the two buttons in `.fv-speed` and by **E**, persisted in `localStorage` (`xdl_viewer_seekFrames`). Both modes and both directions go through the same `seeked` event, so one re-arm path covers all of them.
+`1s`/`1f` is the `seekFrames` state, toggled by the two buttons in `.fv-speed` and by **E**, persisted in `localStorage` (`schlorp_viewer_seekFrames`). Both modes and both directions go through the same `seeked` event, so one re-arm path covers all of them.
 
 ## 3. What happens today (root causes)
 

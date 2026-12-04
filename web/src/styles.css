@@ -642,8 +642,8 @@
       .pr-actions{display:flex;gap:8px;align-items:center}
 
       /* Media thumbnails */
-      .xdl-thumb-spinner{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:xdl-spin .8s linear infinite}
-      @keyframes xdl-spin{to{transform:rotate(360deg)}}
+      .schlorp-thumb-spinner{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:schlorp-spin .8s linear infinite}
+      @keyframes schlorp-spin{to{transform:rotate(360deg)}}
       /* Touch gestures (plan 022): no text selection / callout during
          long-press on grid tiles; page pan stays the default everywhere */
       .media-grid-tiles [data-testid="media-tile-file"],

@@ -22,7 +22,7 @@
   .saved-sync-state.json        # Per-list scan state (lastSeenUrl, lastRunAt, etc.)
   package.json
   Dockerfile
-  docker-compose.yml            # app (port 6767, 6777:6777, 6778:6778 via xdl-bridge)
+  docker-compose.yml            # app (port 6767, 6777:6777, 6778:6778 via schlorp-bridge)
   docker/entrypoint.sh          # Starts Xvfb + fluxbox + x11vnc + noVNC if ENABLE_VNC=1
   api-server.js                 # Express API (port 3000, single-job concurrency)
   schlorp-cli                   # CLI entry: loads dotenv, calls ./scan-videos/index.run()
@@ -62,11 +62,11 @@
 | GET | `/api/media/lock/job` | — | `{ ok, job }` | Current/last lock job progress (also WS `media:lock`) |
 | POST | `/api/media/lock/cancel` | — | `{ ok, job }` | Stop the running lock job after the current file |
 | POST | `/api/media/upload` | query: `folder` (opt), `path` (req, may contain sub-folders); body = raw file bytes | `{ ok, name, rel, locked }` | Streams to disk (encrypted when `ENCRYPT_NEW_MEDIA=1`); collisions → `name (1).ext` |
-| POST | `/api/auth` | JSON: `password` | `{ ok, token }` | Public: password login → in-memory session token (cookie + `x-xdl-session`); also unlocks the vault. Rate-limited |
+| POST | `/api/auth` | JSON: `password` | `{ ok, token }` | Public: password login → in-memory session token (cookie + `x-schlorp-session`); also unlocks the vault. Rate-limited |
 | GET | `/api/auth/methods` | — | `{ ok, loginPattern, preferLogin, minDots }` | Public: what the login box offers |
 | POST | `/api/auth/pattern` | JSON: `pattern` `{size:5,dots}` | `{ ok, token }` | Public: pattern login → session token; also unlocks the vault via its pattern slot |
 | GET | `/api/auth/session` | — | `{ ok }` | Session probe |
-| GET/POST | `/api/security`, `/api/security/password` (`currentPassword`, `newPassword`), `/api/security/pattern` (`pattern` or null, `password`), `/api/security/prefs` (`preferLogin`, `autoLockMinutes`) | | settings | Password/pattern stored as scrypt hashes in `.xdl-auth.json` (root, gitignored); changing them re-seals the vault slots |
+| GET/POST | `/api/security`, `/api/security/password` (`currentPassword`, `newPassword`), `/api/security/pattern` (`pattern` or null, `password`), `/api/security/prefs` (`preferLogin`, `autoLockMinutes`) | | settings | Password/pattern stored as scrypt hashes in `.schlorp-auth.json` (root, gitignored); changing them re-seals the vault slots |
 | GET/POST | `/api/config` | `{key,value}` | schema groups | Settings page: friendly schema (`settingsSchema()`), type-checked; keys set by the container env are `lockedByContainer` (409 on save) |
 | POST | `/api/restart` | JSON: `force` (opt) | `{ ok }` | Exits so Docker restarts the app (409 while a job runs unless forced) |
 | GET/POST/DELETE | `/api/compare` | POST JSON: `main`, `source` (media-relative); DELETE JSON: `main` | `{ ok, links }` / `{ ok, main, source }` / `{ ok, removed }` | Image compare links (`.mediacompare.json`, root, gitignored). Shift+drag file1 onto file2 = main file2 → source file1; right-click file2 → Unbind compare. Listings tag main files with `compareWith`; links follow rename/move/lock/delete |
@@ -89,11 +89,11 @@
 
 ### Media encryption & login (plans 039/040)
 - `ENCRYPT_NEW_MEDIA` (1) — encrypt new downloads + uploads (on by default once encryption is set up; `0` turns it off); needs a panel password and a set-up vault. Read live. Works while the vault is locked.
-- **One secret:** the panel password (no length rule; Settings shows a time-to-crack estimate) plus an optional 5×5 pattern (≥8 dots). Neither is stored readably: login checks use scrypt hashes in `.xdl-auth.json`; `UI_PANEL_PASSWORD` in `.env` is migrated into the hash once at startup and blanked. The browser keeps only a session token (memory-only on the server; restart = log in again). Header/query password auth no longer exists; internal calls use the loopback `X-Xdl-Internal` token.
-- **Vault v3** (`.xdl-vault.json` at the media root **and every drive mount root inside media/**): random X25519 key pair; public key in the clear (encrypts), private key sealed in two slots — scrypt(password) and scrypt(pattern, 2× cost). Login with either secret unlocks; "Log out after idle" (`autoLockMinutes`, 0 = never) ends every session and wipes the key from memory (server timer + the page logs itself out at the same time). A stolen drive is only as safe as the weaker of the two secrets.
+- **One secret:** the panel password (no length rule; Settings shows a time-to-crack estimate) plus an optional 5×5 pattern (≥8 dots). Neither is stored readably: login checks use scrypt hashes in `.schlorp-auth.json`; `UI_PANEL_PASSWORD` in `.env` is migrated into the hash once at startup and blanked. The browser keeps only a session token (memory-only on the server; restart = log in again). Header/query password auth no longer exists; internal calls use the loopback `X-Schlorp-Internal` token.
+- **Vault v3** (`.schlorp-vault.json` at the media root **and every drive mount root inside media/**): random X25519 key pair; public key in the clear (encrypts), private key sealed in two slots — scrypt(password) and scrypt(pattern, 2× cost). Login with either secret unlocks; "Log out after idle" (`autoLockMinutes`, 0 = never) ends every session and wipes the key from memory (server timer + the page logs itself out at the same time). A stolen drive is only as safe as the weaker of the two secrets.
 - **Hidden names (plan 041):** locking renames the file to a random 16-char code with **no extension** (`k7q2m9x4c8v1b3n6`) — posters too, each with its own unrelated code; the real name is stored encrypted in the file and the server/UI read the type from it (`realNameOf()`, `displayName`; generic icons while the vault is locked) (format `XDLENC03`, name block after the header). `/api/media` and playlist items return it as `displayName` only while the vault is unlocked; downloads use it. Unlocking restores it (collisions → `name (1).ext`). Posters pair with their file through the real names only (`companionPosterNames()`); playlists, `.mediadims.json`, `.mediaorder.json` and stacks follow the rename (`renameMediaKeyInPlace`). Encrypted uploads/downloads get code names straight away.
-- File format `XDLENC03` (`scan-videos/media-crypto.js`): per-file random key wrapped to the vault public key, chunked AES-256-GCM. `/media/*` decrypts on the fly with Range support (423 while locked); server-side ffmpeg/ffprobe read encrypted files through the loopback URL (`ffInputFor()`) — never pass an encrypted path to ffmpeg directly.
-- A vault is only created by explicit setup; the panel password can't be removed while one exists. `.xdl-created.json` (root) keeps original creation times of re-decrypted files.
+- File format `XDLENC03` (`scan-videos/media-crypto.js`; the `XDL`/`xdl-` crypto labels are from the old project name and must never change — every locked file depends on them): per-file random key wrapped to the vault public key, chunked AES-256-GCM. `/media/*` decrypts on the fly with Range support (423 while locked); server-side ffmpeg/ffprobe read encrypted files through the loopback URL (`ffInputFor()`) — never pass an encrypted path to ffmpeg directly.
+- A vault is only created by explicit setup; the panel password can't be removed while one exists. `.schlorp-created.json` (root) keeps original creation times of re-decrypted files.
 
 ### Capture Timing
 - `AUTO_CAPTURE_TIMEOUT_MS` (30000) — max wait for media signals
@@ -136,6 +136,7 @@ scan-videos/media-crypto.js   → { encryptFileInPlace(pub), decryptFileInPlace(
 scan-videos/media-vault.js    → { createMediaVault({ mediaDir, rootDir, isProtected }) }  // setup/unlock(slot)/lock/setSlot, encryptKey()/decryptKey(), per-drive copies, lock cache, created-time overrides
 scan-videos/media-compare.js  → { createCompareStore({ file }), normRel }  // main → source image compare links: bind/unbind/rename/renamePrefix/forget
 scan-videos/pattern-auth.js   → { createPatternAuth({ rootDir }) }  // password/pattern hashes, rate limiter, sessions, prefs, .env password migration
+scan-videos/legacy-names.js   → { STACK_EXT, STACK_FILE_RE, adoptLegacyFile(Sync), adoptLegacyStackFile, isHiddenMetaName }  // project was renamed xdl → schlorp: old `.xdl-*` files / `.xdlstack` are renamed on first sight
 ```
 
 ## Key Patterns
@@ -208,12 +209,12 @@ scan-videos/pattern-auth.js   → { createPatternAuth({ rootDir }) }  // passwor
 ## Docker
 
 - **docker-compose.yml** defines `app` (web API + VNC) — single service `schlorp` (container_name `schlorp`), network_mode `container:gluetun-nordvpn2`
-- `app` internal: `6767` (API), `6777` (VNC), `6778` (noVNC) — forwards via `xdl-bridge` socat bridge (`6767:6767`, `6777:6777`, `6778:6778`); compat socat inside entrypoint keeps old `7866:3000`/`7906:7900` working
-- `gluetun-nordvpn2` no longer publishes host ports — all host publishing is via `xdl-bridge` (alpine/socat)
-- Volumes: `.` → `/app` (live code), `/mnt/media2t/downloads/studies/xdl` → `/app/media`, `browser-data` volume
+- `app` internal: `6767` (API), `6777` (VNC), `6778` (noVNC) — forwards via `schlorp-bridge` socat bridge (`6767:6767`, `6777:6777`, `6778:6778`); compat socat inside entrypoint keeps old `7866:3000`/`7906:7900` working
+- `gluetun-nordvpn2` no longer publishes host ports — all host publishing is via `schlorp-bridge` (alpine/socat)
+- Volumes: `.` → `/app` (live code), `/mnt/media2t/downloads/studies/schlorp` → `/app/media`, `browser-data` volume
 - Entrypoint (`docker/entrypoint.sh`): always starts Xvfb + fluxbox (needed for headful), conditionally starts x11vnc/noVNC when VNC enabled; VNC toggle persisted in `/data/browser/.vnc-enabled`
 
-> **RED LINE — VPN folder off-limits:** Never modify `/www1/vpn/*` (`gluetun-*` compose, keys, configs). VPN is managed separately. All host port publishing must go through `xdl-bridge` socat, not gluetun `ports:`.
+> **RED LINE — VPN folder off-limits:** Never modify `/www1/vpn/*` (`gluetun-*` compose, keys, configs). VPN is managed separately. All host port publishing must go through `schlorp-bridge` socat, not gluetun `ports:`.
 
 ## Notes for agents
 - All source files use CommonJS (`require`/`module.exports`)
@@ -228,7 +229,7 @@ scan-videos/pattern-auth.js   → { createPatternAuth({ rootDir }) }  // passwor
 - Backend/API tests live in `test/` and run with `node --test` (`npm test`); coverage via `npm run test:cov` (`--experimental-test-coverage`).
 - Web UI tests live in `web/test/` and run with Vitest + Testing Library (`npm run test:ui`, `npm --prefix web test`); coverage via `npm run test:ui -- --coverage`.
 - Everything: `npm run test:all` (root + web).
-- Tests never require a live browser, Docker, ffmpeg, or VNC — browser/ffmpeg behavior is stubbed or gated behind `XDL_LIVE=1` (skipped by default).
+- Tests never require a live browser, Docker, ffmpeg, or VNC — browser/ffmpeg behavior is stubbed or gated behind `SCHLORP_LIVE=1` (skipped by default).
 - Two test-only prod hooks exist and must NOT be removed or "cleaned up":
   - `QUEUE_STUB_RUNNER=1` in `api-server.js` (gated env branch with a stub job runner for browser-less `/queue` contract tests; off by default).
   - `sync-saved-downloads.js` guards main with `if (require.main === module)` and exports its internals for unit tests.

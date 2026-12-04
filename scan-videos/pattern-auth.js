@@ -1,7 +1,7 @@
 // Panel login: password + optional pattern, sessions, attempt limits (plan 040 v2).
 //
 // - The panel password is never stored in plain text: only a slow salted
-//   scrypt hash in <root>/.xdl-auth.json (next to the app, gitignored).
+//   scrypt hash in <root>/.schlorp-auth.json (next to the app, gitignored).
 // - One pattern (5x5 grid, at least 8 dots) can log in instead of the password.
 //   The same pattern also seals a slot in the media vault, so it must be strong
 //   enough to face offline guessing — hence the 5x5 / 8-dot minimum.
@@ -10,6 +10,7 @@ const crypto = require("crypto");
 const fs = require("fs/promises");
 const fsSync = require("fs");
 const path = require("path");
+const { adoptLegacyFileSync } = require("./legacy-names");
 
 const PATTERN_SIZE = 5;
 const MIN_DOTS = 8;
@@ -85,7 +86,7 @@ function createLimiter({ free = 5, baseMs = 60000, maxMs = 5 * 60000, decayMs = 
 
 function createPatternAuth({ rootDir, hashParams = HASH, patternHashParams = null }) {
   const patternParams = patternHashParams || (hashParams === HASH ? HASH_PATTERN : hashParams);
-  const file = path.join(rootDir, ".xdl-auth.json");
+  const file = adoptLegacyFileSync(rootDir, ".schlorp-auth.json");
   let cfg = { password: null, pattern: null, preferLogin: "password", autoLockMinutes: 0 };
   // Fail closed: if the auth file exists but can't be read or parsed, the
   // panel stays protected (every login fails) instead of opening up.

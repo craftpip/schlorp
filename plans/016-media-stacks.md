@@ -12,8 +12,8 @@
 
 Each stack is a **file on disk** in the same folder as its members. No central store.
 
-- **Extension:** `.xdlstack` (proposal — confirm name)
-- **Location:** alongside the media files it groups. E.g. `media/reddit/trip.xdlstack` groups `reddit/*.mp4`.
+- **Extension:** `.schlorpstack` (proposal — confirm name)
+- **Location:** alongside the media files it groups. E.g. `media/reddit/trip.schlorpstack` groups `reddit/*.mp4`.
 - **Content:**
   ```json
   {
@@ -22,9 +22,9 @@ Each stack is a **file on disk** in the same folder as its members. No central s
   }
   ```
   Bare filenames only, no paths. Sibling rule enforced by construction (all members resolve in the same directory).
-- **Limits:** max 100 `.xdlstack` files per folder (409 overflow), max 5000 items per stack (400 overflow).
-- **Edge files:** `.xdlstack` is never listed as a media file in `GET /api/media`. Members are listed normally and annotated with stack membership.
-- **Gitignore:** add `*.xdlstack` to `.gitignore`.
+- **Limits:** max 100 `.schlorpstack` files per folder (409 overflow), max 5000 items per stack (400 overflow).
+- **Edge files:** `.schlorpstack` is never listed as a media file in `GET /api/media`. Members are listed normally and annotated with stack membership.
+- **Gitignore:** add `*.schlorpstack` to `.gitignore`.
 
 ---
 
@@ -32,16 +32,16 @@ Each stack is a **file on disk** in the same folder as its members. No central s
 
 ### 2.1 `GET /api/media` changes
 
-In `listMediaDir()` (`api-server.js:741-780`), after the thumb-attachment pass (ends line 778, before `return items` on line 779): scan the same directory for `*.xdlstack` files, parse each, build a membership map:
+In `listMediaDir()` (`api-server.js:741-780`), after the thumb-attachment pass (ends line 778, before `return items` on line 779): scan the same directory for `*.schlorpstack` files, parse each, build a membership map:
 
 ```js
-// items[i].stacks = [{ id:"trip.xdlstack", name:"trip", count:3 }, ...]
+// items[i].stacks = [{ id:"trip.schlorpstack", name:"trip", count:3 }, ...]
 ```
 
 Stack membership attached to each member item so the frontend knows which tiles belong to a pile.
 
-- **`.xdlstack` never appears in `items`** — filter it out in both the non-flat `readdir` path and the flat `walkMediaFlat` path (line 712), plus filter in `load()` like posters (`web/src/views/Media.jsx:323` filters `-poster.*`; add the same for `.xdlstack`).
-- **Flat mode matching:** stack files group bare filenames (siblings). In flat mode a member has `rel = reddit/a.mp4`; it belongs to `reddit/trip.xdlstack` if basename `a.mp4` appears in that stack's `items`. Members in different folders never share a stack (sibling rule).
+- **`.schlorpstack` never appears in `items`** — filter it out in both the non-flat `readdir` path and the flat `walkMediaFlat` path (line 712), plus filter in `load()` like posters (`web/src/views/Media.jsx:323` filters `-poster.*`; add the same for `.schlorpstack`).
+- **Flat mode matching:** stack files group bare filenames (siblings). In flat mode a member has `rel = reddit/a.mp4`; it belongs to `reddit/trip.schlorpstack` if basename `a.mp4` appears in that stack's `items`. Members in different folders never share a stack (sibling rule).
 
 ### 2.2 Endpoints
 
@@ -50,23 +50,23 @@ All folder-scoped (same `folder` param pattern as playlists). `Content-Type: app
 | Method | Path | Body | Resp |
 |--------|------|------|------|
 | `GET` | `/api/stacks?folder=` | — | `{ ok, folder, stacks: [{ id, name, count, updatedAt, items:[filenames] }] }` |
-| `POST` | `/api/stacks` | `{ name, folder, items:[filenames] }` | `{ ok, stack }` 201. Writes `<name>.xdlstack`. 409 dup name. 400 if items include dirs, stack files, or empty. |
+| `POST` | `/api/stacks` | `{ name, folder, items:[filenames] }` | `{ ok, stack }` 201. Writes `<name>.schlorpstack`. 409 dup name. 400 if items include dirs, stack files, or empty. |
 | `PATCH` | `/api/stacks/:id?folder=` | `{ name }` | `{ ok, stack }` — renames file. 409 if new name exists. |
-| `DELETE` | `/api/stacks/:id?folder=` | — | `{ ok }` — deletes `.xdlstack` file only. Members stay in folder. |
+| `DELETE` | `/api/stacks/:id?folder=` | — | `{ ok }` — deletes `.schlorpstack` file only. Members stay in folder. |
 | `POST` | `/api/stacks/:id/items?folder=` | `{ keys:[filenames] }` | `{ ok, stack, added }` — idempotent add, dups skipped. |
 | `DELETE` | `/api/stacks/:id/items?folder=` | `{ keys:[filenames] }` | `{ ok, stack, removed }` — remove members (they return to being normal tiles). |
 
 ### 2.3 Delete prune
 
-`DELETE /api/media` (existing endpoint): after unlinking the file, scan sibling `*.xdlstack` files in that folder. If the deleted filename appears in any stack's `items`, strip it and persist (best-effort, no error if save fails).
+`DELETE /api/media` (existing endpoint): after unlinking the file, scan sibling `*.schlorpstack` files in that folder. If the deleted filename appears in any stack's `items`, strip it and persist (best-effort, no error if save fails).
 
 ### 2.4 Helpers
 
 ```js
 function parseStackFile(raw)  // JSON.parse + validate {name, items}
 function normalizeStackItem(name)  // reject "..", "/", "\", empty
-function stackIdFromFilename(filename)  // strip .xdlstack ext
-function readStacksInFolder(dir)  // readdir *.xdlstack → parse all
+function stackIdFromFilename(filename)  // strip .schlorpstack ext
+function readStacksInFolder(dir)  // readdir *.schlorpstack → parse all
 ```
 
 ---
@@ -197,7 +197,7 @@ Items:
 ### 6.1 Drag source
 
 - Every grid tile gets `draggable="true"` (except stack piles, which are not draggable — members inside a spread stack can be dragged individually).
-- `onDragStart`: `dataTransfer.setData("application/x-xdl-stack", JSON.stringify([...selKeys]))`, `effectAllowed = "move"`.
+- `onDragStart`: `dataTransfer.setData("application/x-schlorp-stack", JSON.stringify([...selKeys]))`, `effectAllowed = "move"`.
 - Dragging a pile card (not spread) → drag only that card's key (not the whole stack).
 
 ### 6.2 Drop target
@@ -229,8 +229,8 @@ No HTML5 DnD on touch. Select files → long-press or context menu → `Add to s
 - **Flat mode:** stacks shown as `folder/name (N)` badge in tile. Members hidden from flat list (flat mode = collapsed view). Flat grid pile same as non-flat.
 - **Pile of 1 (after remove/missing):** auto-converts to normal tile (pile of 1 = no pile).
 - **Missing member (deleted externally):** not shown in pile; `N` badge reflects present files. Stack view shows `File not found` dimmed + `Remove`. If all members missing → pile shows empty state `Stack empty (0 files) · Delete stack`.
-- **Corrupt `.xdlstack` (bad JSON):** folder listing shows warning badge `⚠ corrupt stack` on the folder; stack file ignorable. Delete allowed.
-- **Name collision (`trip.xdlstack` exists in folder):** `POST /api/stacks` → 409.
+- **Corrupt `.schlorpstack` (bad JSON):** folder listing shows warning badge `⚠ corrupt stack` on the folder; stack file ignorable. Delete allowed.
+- **Name collision (`trip.schlorpstack` exists in folder):** `POST /api/stacks` → 409.
 - **Cross-folder drag/drop:** blocked v1. All selected keys + target stack must be in the same folder.
 - **5000-item / 100-per-folder caps:** 400 responses with message.
 - **Keyboard nav across pile boundary:** pile counts as 1 cell in arrow navigation; `Enter` on pile → spread, arrows now navigate within spread members.
@@ -241,7 +241,7 @@ No HTML5 DnD on touch. Select files → long-press or context menu → `Add to s
 
 | File | Change |
 |------|--------|
-| `.gitignore` | Add `*.xdlstack` |
+| `.gitignore` | Add `*.schlorpstack` |
 | `api-server.js` | `parseStackFile`/`readStacksInFolder`/`normalizeStackItem`; `GET /api/media` stack-annotates items; 6 stack endpoints; delete-prune hook in `DELETE /api/media` |
 | `web/src/store/StacksContext.jsx` | **NEW** — per-folder stacks state, CRUD, membership helpers |
 | `web/src/components/MediaContextMenu.jsx` | **NEW** — right-click context menu (stack create, add-to-stack submenu, rename/unstack/remove) |
@@ -271,7 +271,7 @@ node --check api-server.js
 cd web && npm run build
 ```
 
-- **Grid pile:** open folder with `trip.xdlstack` containing 3 files → 1 pile cell, 3 card edges visible, badge `3`.
+- **Grid pile:** open folder with `trip.schlorpstack` containing 3 files → 1 pile cell, 3 card edges visible, badge `3`.
 - **Spread:** click any card in pile → members spread to 3 normal tiles; click empty area → re-collapses.
 - **Create stack:** select 3 files via Shift+click → right-click → `Stack 3 items` → enter name → pile forms, `GET /api/media` shows stack annotation.
 - **Add via drag:** drag file onto pile → toast `Added 1`, pile `N` increments.
@@ -285,7 +285,7 @@ cd web && npm run build
 - **Empty stack:** remove last member → pile shows `Stack empty` + `Delete stack`. Delete stack → file removed.
 - **Refresh:** pile persists (stack file on disk).
 - **Keyboard:** arrows move through pile as 1 cell; `Enter` spreads; arrows in spread move through members; `Esc` collapses.
-- **Corrupt stack file:** manually edit `.xdlstack` to invalid JSON → folder shows `⚠ corrupt` badge, stack ignorable.
+- **Corrupt stack file:** manually edit `.schlorpstack` to invalid JSON → folder shows `⚠ corrupt` badge, stack ignorable.
 
 ---
 
@@ -293,12 +293,12 @@ cd web && npm run build
 
 Re-verified against `api-server.js` and `web/src/views/Media.jsx` (current HEAD). Confirmed points + corrections folded into the sections above:
 
-- **`listMediaDir()`** (`api-server.js:741-779`): thumb-attachment pass ends at line 778, `return items` at 779. Stack-annotation insert goes right before the return. Non-flat `readdir` and flat `walkMediaFlat` (line 712, called at 744) both must filter `.xdlstack`. **Flat member matching is by basename within the same folder stack file** (sibling rule) — member `rel = reddit/a.mp4` ↔ stack file `reddit/trip.xdlstack` when `a.mp4` ∈ its `items`.
-- **`DELETE /api/media`** (`api-server.js:1015`): `fs.unlink` at 1028, playlist prune at 1029-1045, dims prune at 1046, custom-order prune at 1055. Stack prune goes with the other prunes (strip deleted filename from sibling `.xdlstack` files, best-effort).
+- **`listMediaDir()`** (`api-server.js:741-779`): thumb-attachment pass ends at line 778, `return items` at 779. Stack-annotation insert goes right before the return. Non-flat `readdir` and flat `walkMediaFlat` (line 712, called at 744) both must filter `.schlorpstack`. **Flat member matching is by basename within the same folder stack file** (sibling rule) — member `rel = reddit/a.mp4` ↔ stack file `reddit/trip.schlorpstack` when `a.mp4` ∈ its `items`.
+- **`DELETE /api/media`** (`api-server.js:1015`): `fs.unlink` at 1028, playlist prune at 1029-1045, dims prune at 1046, custom-order prune at 1055. Stack prune goes with the other prunes (strip deleted filename from sibling `.schlorpstack` files, best-effort).
 - **`filtered` is shared by list view, `viewable` (viewer), `allSelectable` (keyboard), and `rows`/`fileRows`.** Piles must NOT be baked into `filtered` — grouping happens in a grid-only `gridVisible` sequence (see §4.3). List/viewer/keyboard keep operating on `filtered`. Viewer already contains members (they're plain filtered items), so spread-member viewer open works with no viewer changes.
 - **Grid click currently routes through shared `tapItem`** (Media.jsx:965, called from tile `onClick` at line 1108; `openItem` at 959). Grid replaces `tapItem` with a Shift/Ctrl-aware handler (see §3.2). List rows (1408, 1463) keep `tapItem`.
 - **Existing custom-sort drag-drop** is wired at container level (Media.jsx:1362-1379, gated on `dragEnabled` at 1097). Coexistence solved via `stopPropagation` on pile-tile drop handlers (see §6.3).
 - **`rows`/`fileRows` useMemo** (Media.jsx:956) computes pixel rows from `filtered`; in grid mode it must consume `gridVisible` instead so piles occupy one flex cell of `w×h`.
-- **Writes to `.xdlstack` files reuse the existing serialized write-chain pattern** (`withPlaylistFile`/`withMediaorderFile`/`withMediadimsFile` — same shape; pick the playlist one as the closest template). Implement `withStacksFile` scoped per-folder so e.g. `reddit/` writes never serialize behind `boobs/` writes. Writes are small.
+- **Writes to `.schlorpstack` files reuse the existing serialized write-chain pattern** (`withPlaylistFile`/`withMediaorderFile`/`withMediadimsFile` — same shape; pick the playlist one as the closest template). Implement `withStacksFile` scoped per-folder so e.g. `reddit/` writes never serialize behind `boobs/` writes. Writes are small.
 - **`PromptModal`** (`web/src/components/PromptModal.jsx`) exists — reuse for stack naming. **`ConfirmModal`** exists — reuse for stack-delete confirm. **No `MediaContextMenu`** exists — new component required (§5.2).
 - **Custom sort + piles:** `applyViewOrder` mutates `filtered` order; grouping happens after it, so pile order follows the sort. Dragging to reorder *within* a spread stack is out of scope v1.

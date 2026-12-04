@@ -1,6 +1,6 @@
 # 020 — Media grid: stack open/close animation continuity (collapsed offsets + dynamic space)
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`).
 > Started: 2026-09-18. Status: **IMPLEMENTED + user-confirmed 2026-09-18** (§3 spec; §4 superseded by the implemented margins-only footprint approach — see §6).
 > Scope: stack open/close animation only. No backend, no selection/URL, no drag-drop behavior changes.
 

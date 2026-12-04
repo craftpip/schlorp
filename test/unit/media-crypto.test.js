@@ -164,7 +164,7 @@ test("any non-empty password works for encryption (no length rule)", async () =>
 
 test("lockable names skip dotfiles, stacks and partials", () => {
   for (const n of ["a.mp4", "b-poster.jpg", "notes.txt"]) assert.equal(mc.isLockableName(n), true, n);
-  for (const n of [".xdl-vault.json", "s.xdlstack", "v.mp4.part", ".a.mp4.xenc-1234", ""]) assert.equal(mc.isLockableName(n), false, n);
+  for (const n of [".schlorp-vault.json", "s.schlorpstack", "v.mp4.part", ".a.mp4.xenc-1234", ""]) assert.equal(mc.isLockableName(n), false, n);
 });
 
 test("v03 stores the real name encrypted; temp encrypt/decrypt round-trips it", async () => {

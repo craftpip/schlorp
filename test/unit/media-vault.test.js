@@ -16,16 +16,16 @@ test("never overwrites a key file of a DIFFERENT key in a subfolder/drive", asyn
     const media = path.join(root, "media");
     await fs.mkdir(path.join(media, "drive"), { recursive: true });
     const other = await mc.createVault("drive password long", FAST);
-    await mc.writeVaultFile(path.join(media, "drive", ".xdl-vault.json"), other.vault);
+    await mc.writeVaultFile(path.join(media, "drive", ".schlorp-vault.json"), other.vault);
     // A root vault with a different key is set up later (e.g. drive mounted after setup).
     const made = await mc.createVault("main password long", FAST);
-    await mc.writeVaultFile(path.join(media, ".xdl-vault.json"), made.vault);
+    await mc.writeVaultFile(path.join(media, ".schlorp-vault.json"), made.vault);
     const v = mk(root);
     await v.init();
     await v.unlock("password", "main password long");
     await v.ensureCopyFor(path.join(media, "drive", "x.mp4"));
     await v.setSlot("pattern", "5:0.1.2.3.4.9.14.19");
-    const after = await mc.readVaultFile(path.join(media, "drive", ".xdl-vault.json"));
+    const after = await mc.readVaultFile(path.join(media, "drive", ".schlorp-vault.json"));
     assert.equal(after.kid, other.vault.kid, "drive key file must be left untouched");
     assert.match(String(v.status().error), /different (key file|media vaults)/);
   });
@@ -35,13 +35,13 @@ test("an unreadable key file blocks setup instead of being replaced", async () =
   await withTempDir(async (root) => {
     const media = path.join(root, "media");
     await fs.mkdir(media, { recursive: true });
-    await fs.writeFile(path.join(media, ".xdl-vault.json"), '{"v":3,"pub":"tor');
+    await fs.writeFile(path.join(media, ".schlorp-vault.json"), '{"v":3,"pub":"tor');
     const v = mk(root);
     await v.init();
     assert.equal(v.status().exists, false);
     assert.match(String(v.status().error), /can't be read/);
     await assert.rejects(v.setup("a long enough password"), { code: "VAULT_UNREADABLE" });
-    assert.equal(await fs.readFile(path.join(media, ".xdl-vault.json"), "utf8"), '{"v":3,"pub":"tor');
+    assert.equal(await fs.readFile(path.join(media, ".schlorp-vault.json"), "utf8"), '{"v":3,"pub":"tor');
   });
 });
 

@@ -1,6 +1,6 @@
 # 033 — Grid selection mode toggle: single vs multi
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`, no backend change).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`, no backend change).
 > Date: 2026-09-22. Status: **Proposed**.
 > Scope: grid view only. List view stays single-select (`tapItem`). Touch tap behavior unchanged.
 

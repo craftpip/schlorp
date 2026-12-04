@@ -1,6 +1,6 @@
 # 022 — Media page: touch gestures — tap select, long-press context menu, two-finger drag (mobile)
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`).
 > Started: 2026-09-18 / revised 2026-09-18. Status: **PLANNED** (awaiting implementation approval).
 > Scope: mobile-only touch gestures on the media grid — single tap selects, long-press opens the context menu, two-finger touch drags (single-item reorder). No multi-drag / multi-select drag on mobile. No backend/API change, no desktop DnD change, no list view, no playlist view.
 

@@ -1,6 +1,6 @@
 # 026 — Media page: "Move files" (context menu + folder-explorer dialog)
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`) + API (`api-server.js`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`) + API (`api-server.js`).
 > Date: 2026-09-20. Status: **Planned**.
 > Scope: add a **Move files** action to the tile/selection context menu. It opens a small folder-explorer dialog starting at the **current folder**; the user browses to the target folder (folder names enter, UP button climbs, breadcrumb + close button) and moves the selected file(s) into it via a **Move** button next to each folder name, or a **Move here** confirm for the displayed folder itself. Backend gets one new endpoint, `POST /api/media/move`, with playlist/dims/order/stack cleanup mirroring the existing delete paths.
 
@@ -75,7 +75,7 @@ Semantics:
   - **playlists** — rewrite item keys `oldRel → newRel` (`withPlaylistFile` chain).
   - **mediadims** — migrate the cached ratio entry `oldRel → newRel` (`loadMediadims`/`saveMediadims`).
   - **mediaorder** — folder scopes are keyed by **basename**, flat scopes by the media-relative key (`api-server.js:991-993`, and the delete-path prune at `api-server.js:1104-1122`): prune the basename from the source folder scope and `oldRel` from every `flat:` scope; append the basename to the **target** folder-scope order and `newRel` to flat scopes that contained `oldRel`. (`withMediaorderFile` chain.)
-  - **stacks** — strip the moved base name from any `.xdlstack` in the **source** folder and dissolve stacks left with ≤1 member (reuse delete-path logic, `api-server.js:1127-1141`). No stack auto-join at the destination.
+  - **stacks** — strip the moved base name from any `.schlorpstack` in the **source** folder and dissolve stacks left with ≤1 member (reuse delete-path logic, `api-server.js:1127-1141`). No stack auto-join at the destination.
 
 ## 3. Implementation
 
@@ -125,7 +125,7 @@ Helpers (all in `api-server.js`):
   - playlists: load → remap `it.key === oldRel → newRel` → save if mutated.
   - dims: copy `dims[newRel] = dims[oldRel]`, delete old, save.
   - mediaorder: **basename** of `newRel` appended to the target folder scope, `newRel` added to `flat:` scopes that contained `oldRel`; **basename** of `oldRel` pruned from the source folder scope, `oldRel` pruned from every `flat:` scope.
-  - stacks: read `.xdlstack` files in `path.dirname(oldSrc)` and strip/ dissolve the moved basename (copy of the delete-path block).
+  - stacks: read `.schlorpstack` files in `path.dirname(oldSrc)` and strip/ dissolve the moved basename (copy of the delete-path block).
 
 No streaming/queue machinery — a synchronous filesystem op; the API server is single-job already.
 
@@ -181,7 +181,7 @@ One request handles files from several folders (flat view selections) — the pe
 ### 4.5 Out of scope
 
 - **Moving folders** (the folder chips) — only files.
-- **Moving stack/pile cells** — stacks are per-folder `.xdlstack` files; a pile's Move item is disabled. (Future: transfer the stack file too.)
+- **Moving stack/pile cells** — stacks are per-folder `.schlorpstack` files; a pile's Move item is disabled. (Future: transfer the stack file too.)
 - **Drag-and-drop move** onto a folder chip (separate feature from the folder-browse dialog).
 - **Undo / trash** — moves are immediate filesystem renames.
 - No changes to `index.html` (the legacy non-React UI) or `FileViewer.jsx`.
@@ -223,5 +223,5 @@ Manual (app served against the API, e.g. `web/... dev` proxying to `:6767`):
 - Breadcrumb root chip → back to media root; up disabled at root.
 - Close button / backdrop / Escape → dialog closes, nothing moves.
 - Target folder already contains `a.mp4` → `a.mp4` skipped with error surfaced, others moved.
-- Playlist keys, `.mediadims.json`, `.mediaorder.json` scopes, `.xdlstack` members for the moved files all updated (spot-check the JSON files).
+- Playlist keys, `.mediadims.json`, `.mediaorder.json` scopes, `.schlorpstack` members for the moved files all updated (spot-check the JSON files).
 - Pile right-click → **Move files** is disabled (grayed).

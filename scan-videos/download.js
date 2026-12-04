@@ -579,15 +579,15 @@ async function discoverWorkerManifest(page, log, excludeUrls = []) {
 
   const hook = `(${(() => {
     try {
-      if (self.__xdlHooked) return "already";
-      self.__xdlHooked = true;
-      self.__xdlUrls = [];
+      if (self.__schlorpHooked) return "already";
+      self.__schlorpHooked = true;
+      self.__schlorpUrls = [];
       const origFetch = self.fetch.bind(self);
       self.fetch = async (...args) => {
         try {
           const u = args[0];
-          self.__xdlUrls.push(String((u && u.url) || u || "").slice(0, 300));
-          if (self.__xdlUrls.length > 2000) self.__xdlUrls.splice(0, 1000);
+          self.__schlorpUrls.push(String((u && u.url) || u || "").slice(0, 300));
+          if (self.__schlorpUrls.length > 2000) self.__schlorpUrls.splice(0, 1000);
         } catch {}
         return origFetch(...args);
       };
@@ -598,8 +598,8 @@ async function discoverWorkerManifest(page, log, excludeUrls = []) {
           const origOpen = xhr.open.bind(xhr);
           xhr.open = (method, url, ...rest) => {
             try {
-              self.__xdlUrls.push(`XHR:${String(url || "").slice(0, 290)}`);
-              if (self.__xdlUrls.length > 2000) self.__xdlUrls.splice(0, 1000);
+              self.__schlorpUrls.push(`XHR:${String(url || "").slice(0, 290)}`);
+              if (self.__schlorpUrls.length > 2000) self.__schlorpUrls.splice(0, 1000);
             } catch {}
             return origOpen(method, url, ...rest);
           };
@@ -632,14 +632,14 @@ async function discoverWorkerManifest(page, log, excludeUrls = []) {
       await page.evaluate(
         `(${((hookBody) => {
           try {
-            if (window.__xdlHooked) return "already";
-            window.__xdlHooked = true;
-            window.__xdlUrls = [];
+            if (window.__schlorpHooked) return "already";
+            window.__schlorpHooked = true;
+            window.__schlorpUrls = [];
             const origFetch = window.fetch.bind(window);
             window.fetch = async (...args) => {
               try {
                 const u = args[0];
-                window.__xdlUrls.push(String((u && u.url) || u || "").slice(0, 300));
+                window.__schlorpUrls.push(String((u && u.url) || u || "").slice(0, 300));
               } catch {}
               return origFetch(...args);
             };
@@ -690,7 +690,7 @@ async function discoverWorkerManifest(page, log, excludeUrls = []) {
     for (const target of hookTargets) {
       try {
         const urls = await target.evaluate(
-          `((Array.isArray(self.__xdlUrls) ? self.__xdlUrls : (Array.isArray(window.__xdlUrls) ? window.__xdlUrls : [])).slice(-2000))`
+          `((Array.isArray(self.__schlorpUrls) ? self.__schlorpUrls : (Array.isArray(window.__schlorpUrls) ? window.__schlorpUrls : [])).slice(-2000))`
         );
         if (Array.isArray(urls)) all.push(...urls);
       } catch {}
@@ -772,11 +772,11 @@ async function discoverWorkerManifest(page, log, excludeUrls = []) {
     if (!tapSeeded) {
       tapSeeded = true;
       try {
-        const tap = Array.isArray(page.__xdlNetUrls) ? page.__xdlNetUrls : [];
+        const tap = Array.isArray(page.__schlorpNetUrls) ? page.__schlorpNetUrls : [];
         if (tap.length) log(`Browser relay: network tap has ${tap.length} media URL(s)`);
         if (tap.length) log(`Browser relay: tap sample: ${tap.slice(0, 10).map((u) => String(u).slice(0, 100)).join(" | ")}`);
         try {
-          const statusMap = page.__xdlNetStatus || {};
+          const statusMap = page.__schlorpNetStatus || {};
           const withStatus = tap.slice(0, 10).map((u) => {
             const key = String(u);
             const entry = statusMap[key];
@@ -856,8 +856,8 @@ async function discoverWorkerManifest(page, log, excludeUrls = []) {
   // (e.g. the user's real Chrome via a CDP-wired account) can proceed
   let handshakeDead = false;
   try {
-    const tap = Array.isArray(page.__xdlNetUrls) ? page.__xdlNetUrls : [];
-    const statusMap = page.__xdlNetStatus || {};
+    const tap = Array.isArray(page.__schlorpNetUrls) ? page.__schlorpNetUrls : [];
+    const statusMap = page.__schlorpNetStatus || {};
     handshakeDead = tap.some((u) => {
       const key = String(u);
       if (!/\/(master|do2)(\?|$|\/)/i.test(key)) return false;
@@ -896,7 +896,7 @@ async function downloadSegmentsByTemplate(page, template, outDir, filePrefix, op
     } catch {}
   }
 
-  const tmpDir = await fs.mkdtemp(path.join(osTmpdir(), "xdl-relay-"));
+  const tmpDir = await fs.mkdtemp(path.join(osTmpdir(), "schlorp-relay-"));
   const segFiles = [];
   try {
     await fs.mkdir(outDir, { recursive: true });
@@ -1012,7 +1012,7 @@ async function downloadStreamingManifestViaBrowser(page, url, outDir, filePrefix
   if (!finalSegments.length) throw new Error("Browser relay: playlist has no segments");
   log(`Browser relay: ${finalSegments.length} segment(s) via page`);
 
-  const tmpDir = await fs.mkdtemp(path.join(osTmpdir(), "xdl-relay-"));
+  const tmpDir = await fs.mkdtemp(path.join(osTmpdir(), "schlorp-relay-"));
   const segFiles = [];
   try {
     await fs.mkdir(outDir, { recursive: true });

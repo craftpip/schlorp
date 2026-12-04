@@ -80,7 +80,7 @@ For each of the 10:
 2. `scan-videos/extractors.js`: add `extract<Site>MediaData(page)` — page-evaluate: (a) window player objects, (b) `<video>/<source>` DOM, (c) script-regex for mp4/m3u8/mpd, following the xHamster/Pornhub deep-scan pattern (bounded `maxNodes`, `WeakSet`, relative→absolute). KVS sites share one `extractKvsMediaData(page)`.
 3. `scan-videos/index.js`: add `is<Site>Target` hostname detector + extractor call + `qualityByUrl` merge into `allVideos` (same as xhamster/pornhub blocks ~L902-934). XNXX folds into the xVideos branch. No scoring change (generic `scoreDownloadCandidate` covers mp4>HLS).
 4. `scan-videos/media-utils.js`: only if new ad/preview CDN appears (extend `isAdVideoUrl`/`isPreviewClipUrl` by host, same pattern as `adtng/trafficjunky/phncdn-pre_videos`).
-5. `test/unit/<site>.test.js` or extend `extractors.test.js` with `makeFakePage` fixtures (window object + scripts) — no live network in CI (same `XDL_LIVE=1` gate).
+5. `test/unit/<site>.test.js` or extend `extractors.test.js` with `makeFakePage` fixtures (window object + scripts) — no live network in CI (same `SCHLORP_LIVE=1` gate).
 6. Live-verify per §2 protocol (link-only → real download → ffprobe) before marking done.
 7. Update `AGENTS.md` provider list, `index.html` supported pills, this file's §6 matrix.
 
@@ -148,5 +148,5 @@ via `forceIncludeUrls` for JAV targets. All hosts in `site-hosts.js` `jav` group
 - Age-gates/cookie walls — `dismissPopups` selector list may need per-site confirm button text (add after first snapshot).
 - 403 on direct mp4 without referer/cookies — `buildDownloadHeaders` already passes page cookies+referer; redgifs-origin lesson applies (per-host referer override if needed).
 - Geo/VPN: container routes via gluetun — if a tube blocks the exit region, verify from same container, not dev host.
-- Tests never need live browser/Docker/ffmpeg/VNC — keep new unit tests on `makeFakePage`; live probes are manual (`XDL_LIVE=1`).
+- Tests never need live browser/Docker/ffmpeg/VNC — keep new unit tests on `makeFakePage`; live probes are manual (`SCHLORP_LIVE=1`).
 - Keep the two test-only prod hooks untouched: `QUEUE_STUB_RUNNER=1`, `require.main === module` guard.

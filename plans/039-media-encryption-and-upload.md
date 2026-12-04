@@ -6,7 +6,7 @@
 individually lock a file or lock full folder from the context menu. the app will have a global setting
 to encrypt new files, will be available when panel password is set. also add feature to upload files in
 media panel, add upload button, i should be able to drag drop items in there"
-**Project:** **xdl** — `api-server.js`, new `scan-videos/media-crypto.js`, `scan-videos/download.js`
+**Project:** **schlorp** — `api-server.js`, new `scan-videos/media-crypto.js`, `scan-videos/download.js`
 (poster input override), web `Media.jsx`, `MediaContextMenu.jsx`, new `MediaTasksPanel.jsx`.
 
 ## 1. Goals
@@ -44,7 +44,7 @@ AAD_i   = salt | u32 BE i | isLast(1 B)
 
 ### 2.3 Key management (vault)
 - Random 32-byte **master key**, wrapped with `scrypt(panelPassword, N=2^17, r=8, p=1)` + AES-256-GCM,
-  stored at `media/.xdl-vault.json` (travels with the media → recoverable with the password alone).
+  stored at `media/.schlorp-vault.json` (travels with the media → recoverable with the password alone).
 - Server unwraps at startup with `UI_PANEL_PASSWORD`; created lazily on the first lock / when
   `ENCRYPT_NEW_MEDIA` is turned on.
 - Changing the panel password in Settings re-wraps the master key. Clearing the password is refused while a
@@ -57,7 +57,7 @@ AAD_i   = salt | u32 BE i | isLast(1 B)
 - `/media/*` middleware before `express.static`: encrypted → decrypt-stream with Range support, correct
   MIME (incl. the gif→mp4 sniff), `Cache-Control: private, no-store`. Key missing → 423.
 - Server-side ffmpeg/ffprobe on encrypted files (dims probe, embedded thumbs, poster generation) reads
-  through `http://127.0.0.1:<port>/media/...` with a per-process random `X-Xdl-Internal` token (loopback only).
+  through `http://127.0.0.1:<port>/media/...` with a per-process random `X-Schlorp-Internal` token (loopback only).
 - Embedded thumbs for encrypted videos are cached **in memory only** (no plaintext in `/tmp`). `/api/gifvideo`
   for an encrypted gif → 404 (viewer falls back to the decrypted gif itself).
 - Locking a file also locks its `<stem>-poster.*` siblings and drops stale plaintext thumb/gif caches.
@@ -65,7 +65,7 @@ AAD_i   = salt | u32 BE i | isLast(1 B)
 ### 2.5 Jobs
 - `POST /api/media/lock {action, folder, keys[], dirs[]}` → one background job at a time (encrypt/decrypt
   via temp file + atomic rename). `GET /api/media/lock/job` for progress; also WS `lock:progress`.
-- Skips dotfiles, `.xdlstack`, `.part/.tmp/.ytdl` partials, already-locked (lock) / plain (unlock).
+- Skips dotfiles, `.schlorpstack`, `.part/.tmp/.ytdl` partials, already-locked (lock) / plain (unlock).
 - Downloads (`/download` + web queue): when `ENCRYPT_NEW_MEDIA=1`, every `Downloaded media to:` path
   (+ poster) is locked after the job finishes.
 
@@ -107,7 +107,7 @@ User: "there are two passwords now… use my password/pattern"; chose "Password 
 
 - Separate encryption passphrase removed. The panel password (≥12 chars for encryption) and an optional 5×5 / ≥8-dot
   pattern each seal a slot of the vault's private key (vault v3). Login with either unlocks the vault.
-- Password no longer stored in plain text anywhere: scrypt hash in `.xdl-auth.json`, one-time migration from `.env`;
+- Password no longer stored in plain text anywhere: scrypt hash in `.schlorp-auth.json`, one-time migration from `.env`;
   the browser keeps a session token instead of the password; header/query password auth removed.
 - Soft lock removed: Lock now / idle auto-lock wipe the key; password or pattern re-open it (rate-limited).
 - Known trade-off (accepted by the user): a stolen drive is only as safe as the pattern.

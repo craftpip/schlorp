@@ -1,6 +1,6 @@
 # 024 — Media page: two-finger tap toggles multi-selection (mobile)
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`).
 > Started: 2026-09-19. Status: **IMPLEMENTED** (Media.jsx).
 > Scope: mobile-only touch gesture — a **two-finger tap** adds an item to the selection or removes it, mirroring desktop Ctrl+click. Builds on plan 022's touch controller. No backend/API change, no desktop DnD change, no list view, no grid sort-model change.
 

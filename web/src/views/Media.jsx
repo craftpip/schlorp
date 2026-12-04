@@ -15,7 +15,7 @@ import { useMediaTasks, MediaTasksPanel, UploadDropOverlay, VaultLockedBanner, f
 import { moveKeys, pileLandMember, planDetach, planJoin } from "../lib/stackDrag.js";
 import { roaming as wasdRoaming, leave as wasdLeave, covered as wasdCovered, enter as wasdEnter } from "../lib/wasdNav.js";
 
-const ROT_STORE_KEY = "xdl_viewer_rotations";
+const ROT_STORE_KEY = "schlorp_viewer_rotations";
 function readMediaRotation(fp) {
   if (!fp) return 0;
   try {
@@ -2253,7 +2253,7 @@ const collapseSpreadUnlessMember = (fid) => {
   // or list move there (same path as Move…, via MoveDialog autoTarget).
   // Dropping anywhere else keeps the old behavior (upload to this folder).
   const folderPathOf = (it) => { const sub = isFlat ? (it.rel || it.name) : it.name; return folder ? `${folder}/${sub}` : sub; };
-  const isInternalDrag = (e) => { const t = e && e.dataTransfer && e.dataTransfer.types; if (!t) return false; const a = Array.from(t); return a.includes("application/x-xdl-stack") || a.includes("application/x-xdl-move"); };
+  const isInternalDrag = (e) => { const t = e && e.dataTransfer && e.dataTransfer.types; if (!t) return false; const a = Array.from(t); return a.includes("application/x-schlorp-stack") || a.includes("application/x-schlorp-move"); };
   const folderDropProps = (dropKey, targetPath, label) => {
     if (inPlaylistView) return {};
     return {
@@ -2279,7 +2279,7 @@ const collapseSpreadUnlessMember = (fid) => {
           return;
         }
         let keys = [];
-        try { keys = JSON.parse(e.dataTransfer.getData("application/x-xdl-move") || e.dataTransfer.getData("application/x-xdl-stack") || "[]"); } catch {}
+        try { keys = JSON.parse(e.dataTransfer.getData("application/x-schlorp-move") || e.dataTransfer.getData("application/x-schlorp-stack") || "[]"); } catch {}
         dragKeyRef.current = null;
         dragKeysRef.current = null;
         setDropInfo(null);
@@ -2478,7 +2478,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
             try { e.dataTransfer.setData("text/plain", rk); } catch {}
           }
           // Stack drag: carry the dragged file(s) so pile drop targets add them
-          try { e.dataTransfer.setData("application/x-xdl-stack", JSON.stringify(carry)); } catch {}
+          try { e.dataTransfer.setData("application/x-schlorp-stack", JSON.stringify(carry)); } catch {}
         }}
         onDragEnd={() => { endCompareDrag(); dragKeyRef.current = null; dragKeysRef.current = null; if (dropInfo) setDropInfo(null); }}
         style={{ position: "relative", flex: isDir ? "0 0 auto" : "0 0 auto", width: w, height: h, overflow: (menuOpen || isDropTarget) ? "visible" : "hidden", zIndex: menuOpen ? 60 : "auto", borderRadius: highlight || stackColor ? 10 : 0, background: isDir ? "var(--surface-2)" : "var(--surface-2)", outline: highlight ? "4px solid #fff" : (stackColor ? `3px solid ${stackColor}` : "none"), cursor: dragEnabled ? "grab" : "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, contentVisibility: menuOpen ? "visible" : "auto", containIntrinsicSize: `${w}px ${h}px`, animation: anim || undefined, userSelect: "none", WebkitUserSelect: "none", touchAction: "manipulation" }}
@@ -2487,7 +2487,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           <span style={{ position: "relative", width: "100%", height: "100%", flex: 1, display: "block", background: "#000", borderRadius: highlight || stackColor ? 10 : 0, minHeight: 0, overflow: "hidden" }}>
             {!loaded && (
               <span data-testid="media-thumb-loading" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none" }}>
-                <span className="xdl-thumb-spinner" />
+                <span className="schlorp-thumb-spinner" />
               </span>
             )}
             {asVideo ? (
@@ -3725,7 +3725,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           if (!mem.length) return;
           // Folder drop targets move the whole pile (its stack travels along).
           // Own type, so dropping a pile on another pile never merges them.
-          try { e.dataTransfer.setData("application/x-xdl-move", JSON.stringify(mem)); } catch {}
+          try { e.dataTransfer.setData("application/x-schlorp-move", JSON.stringify(mem)); } catch {}
           e.dataTransfer.effectAllowed = "move";
           if (!isCustomReorder) return;
           dragKeysRef.current = mem;
@@ -3752,7 +3752,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
             return;
           }
           try {
-            const data = JSON.parse(e.dataTransfer.getData("application/x-xdl-stack") || "null");
+            const data = JSON.parse(e.dataTransfer.getData("application/x-schlorp-stack") || "null");
             if (Array.isArray(data) && data.length && stackId) {
               // Dropped onto a pile: join it at the drop position (not just
               // append), leaving the open pile. Locked mode stays locked
@@ -4503,7 +4503,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
     [moveCtx, isFlat]
   );
   // Stack impact of the pending file move (grid view): stacks whose members
-  // ALL move travel with their files (the .xdlstack moves too — no notice),
+  // ALL move travel with their files (the .schlorpstack moves too — no notice),
   // while partially-selected stacks lose members (notice in the dialog).
   // Mirrors splitStacksByCoverage() in scan-videos/media-move.js.
   const moveStackImpact = useMemo(() => {
@@ -4991,7 +4991,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
                           let carry = [...selectedKeysForStack];
                           if (!carry.includes(ky)) { carry = [ky]; setSelKeys(new Set([ky])); setAnchorKey(ky); setSelectedKey(ky); }
                           e.dataTransfer.effectAllowed = "move";
-                          try { e.dataTransfer.setData("application/x-xdl-stack", JSON.stringify(carry)); } catch {}
+                          try { e.dataTransfer.setData("application/x-schlorp-stack", JSON.stringify(carry)); } catch {}
                         }} onClick={(e) => { if (e.ctrlKey || e.metaKey) toggleSelection({ kind: "file", it, key: ky }); else tapItem(it); }} onContextMenu={(e) => { if (e.ctrlKey) { e.preventDefault(); toggleSelection({ kind: "file", it, key: ky }); } else { openContextMenu(e, { kind: it.dir ? "folder" : "file", it, key: ky }); } }} onDoubleClick={() => openItem(it)} title="Click to select, double-click to open">
                         {!it.dir && (
                           <div style={{ position: "relative", display: "grid", placeItems: "center" }} onMouseEnter={() => { if (isCoarsePointer()) return; if (playlistMenuCloseTimer.current) clearTimeout(playlistMenuCloseTimer.current); setOpenMenuKey(ky); }} onMouseLeave={() => { if (playlistMenuCloseTimer.current) clearTimeout(playlistMenuCloseTimer.current); playlistMenuCloseTimer.current = setTimeout(() => setOpenMenuKey((cur) => cur === ky ? null : cur), 120); }}>

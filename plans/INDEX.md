@@ -7,8 +7,8 @@ conversation is not — a session ends, a plan does not.
 
 - Project: schlorp
 - PAD: pad-opencode-proj (opencode)
-- Project folder: /www1/xdl
-- Plans folder: /www1/xdl/plans
+- Project folder: /www1/schlorp
+- Plans folder: /www1/schlorp/plans
 
 ## Writing one
 

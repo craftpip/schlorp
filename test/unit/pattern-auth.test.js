@@ -22,7 +22,7 @@ test("password is stored only as a hash and checked with a limiter", async () =>
     assert.equal(pa.hasPassword(), false);
     assert.equal(await pa.migratePlainPassword("old plain pw"), true);
     assert.equal(await pa.migratePlainPassword("ignored"), false);
-    const raw = await fs.readFile(path.join(dir, ".xdl-auth.json"), "utf8");
+    const raw = await fs.readFile(path.join(dir, ".schlorp-auth.json"), "utf8");
     assert.ok(!raw.includes("old plain pw"));
     assert.equal(await pa.check("password", "old plain pw"), "old plain pw");
     for (let i = 0; i < 5; i++) await assert.rejects(pa.check("password", "nope"), { code: "BAD_PASSWORD" });
@@ -35,7 +35,7 @@ test("pattern: hashed, returns canonical form, removed with the password", async
     const pa = createPatternAuth({ rootDir: dir, hashParams: FAST });
     await pa.setPassword("some password");
     assert.equal(await pa.setPattern(P), "5:0.6.12.18.24.23.22.21");
-    const raw = await fs.readFile(path.join(dir, ".xdl-auth.json"), "utf8");
+    const raw = await fs.readFile(path.join(dir, ".schlorp-auth.json"), "utf8");
     assert.ok(!raw.includes("0.6.12"));
     assert.equal(await pa.check("pattern", P), "5:0.6.12.18.24.23.22.21");
     await assert.rejects(pa.check("pattern", { size: 5, dots: [24, 23, 22, 21, 20, 15, 10, 5] }), { code: "BAD_PATTERN" });

@@ -1,6 +1,6 @@
 # 030 — Media page: sticky overflow (`...`) menu on mobile
 
-> Project: **xdl** — media grid UI (`web/src/views/Media.jsx`, `web/src/styles.css`).
+> Project: **schlorp** — media grid UI (`web/src/views/Media.jsx`, `web/src/styles.css`).
 > Date: 2026-09-21. Status: **Done** (implemented 2026-09-21).
 > Scope: mobile (`≤640px`) sticky toolbar only. Desktop unchanged. No backend/API change, no URL-param change, no selection/sort/filter semantics change.
 >

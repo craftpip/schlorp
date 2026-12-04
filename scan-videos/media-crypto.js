@@ -34,6 +34,10 @@ const fsSync = require("fs");
 const path = require("path");
 const { Readable } = require("stream");
 
+// The "XDL"/"xdl-" strings below come from the project's old name. They are
+// part of every encrypted file and key file already on disk (file header,
+// key-derivation labels, authenticated data), so they must never change —
+// renaming them would make all existing locked media unreadable.
 const MAGIC = Buffer.from("XDLENC03", "latin1");
 const HEADER_LEN = 128;
 const NAME_PLAIN_LEN = 258; // u16 length + up to 256 bytes of UTF-8
@@ -589,7 +593,7 @@ const TEMP_RE = /^\..+\.(xenc|xdec|xupl)-[0-9a-f]{8}$/;
 function isLockableName(name) {
   const n = String(name || "");
   if (!n || n.startsWith(".")) return false;
-  if (/\.(xdlstack|part|tmp|ytdl|crdownload)$/i.test(n)) return false;
+  if (/\.(schlorpstack|xdlstack|part|tmp|ytdl|crdownload)$/i.test(n)) return false;
   return true;
 }
 

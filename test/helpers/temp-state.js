@@ -29,7 +29,7 @@ function setEnv(overrides) {
 }
 
 async function withTempDir(fn) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "xdl-test-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "schlorp-test-"));
   try {
     return await fn(dir);
   } finally {

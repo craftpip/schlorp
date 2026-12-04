@@ -156,11 +156,11 @@ Server emits `job:progress` from inside `scan-videos/index.js` via a `onProgress
 
 ## Verification
 
-- After step 1: `curl -s http://localhost:3000/legacy | head -1` contains old `xdl — video downloader`, `curl -s http://localhost:3000/health` = `{ok:true}`.
+- After step 1: `curl -s http://localhost:3000/legacy | head -1` contains old `schlorp — video downloader`, `curl -s http://localhost:3000/health` = `{ok:true}`.
 - After step 2: `npm run build` succeeds, `web/dist/index.html` exists, `curl -s http://localhost:3000/ | grep -q "vite"` or React root, hard-refresh shows React app at `/`, `/legacy` still shows old app.
 - Add 3 URLs on `/` → queue shows 3 cards, status cycles queued→running→done one by one, progress bar increments, logs stream live over WS (not polling).
 - Reload mid-run on `/` → reconnects, snapshot shows correct running item, logs resume.
-- `docker compose build && up` still works, media persists to `/mnt/media2t/downloads/studies/xdl`, both `/` and `/legacy` reachable.
+- `docker compose build && up` still works, media persists to `/mnt/media2t/downloads/studies/schlorp`, both `/` and `/legacy` reachable.
 
 ## Risks / out of scope
 

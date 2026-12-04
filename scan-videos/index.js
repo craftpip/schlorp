@@ -617,11 +617,11 @@ async function run(options = {}) {
       // iframes) from birth. The engine's response handler misses worker
       // traffic; the browser-relay downloader reads this tap to find the
       // real stream manifest (e.g. MissAV/tsyndicate worker HLS).
-      page.__xdlNetUrls = [];
-      page.__xdlNetStatus = {};
+      page.__schlorpNetUrls = [];
+      page.__schlorpNetStatus = {};
       try {
         const cdpSession = await page.target().createCDPSession();
-        page.__xdlCdpSession = cdpSession;
+        page.__schlorpCdpSession = cdpSession;
         await cdpSession.send("Network.enable");
         cdpSession.on("Network.requestWillBeSent", (event) => {
           try {
@@ -633,11 +633,11 @@ async function run(options = {}) {
             if (!looksMedia) return;
             // skip storyboards/thumbnails/ads at tap level (still visible to hooks)
             if (isImageSegmentUrl(u)) return;
-            const tap = page.__xdlNetUrls;
+            const tap = page.__schlorpNetUrls;
             if (Array.isArray(tap) && tap.length < 3000 && !tap.includes(u)) tap.push(u);
             try {
               const requestId = event && event.requestId;
-              if (requestId && page.__xdlNetStatus) page.__xdlNetStatus[u] = { requestId, status: 0 };
+              if (requestId && page.__schlorpNetStatus) page.__schlorpNetStatus[u] = { requestId, status: 0 };
             } catch {}
           } catch {}
         });
@@ -646,8 +646,8 @@ async function run(options = {}) {
             const response = (event && event.response) || {};
             const u = String(response.url || "");
             const status = Number(response.status || 0);
-            if (u && page.__xdlNetStatus && page.__xdlNetStatus[u]) {
-              page.__xdlNetStatus[u].status = status;
+            if (u && page.__schlorpNetStatus && page.__schlorpNetStatus[u]) {
+              page.__schlorpNetStatus[u].status = status;
             }
           } catch {}
         });

@@ -85,7 +85,7 @@ function findCompanionPosters(entryNames, fileBase) {
 
 // Stack-aware move planning (pure): given the stacks of one source folder
 // and the basenames requested to move out of that folder, split stacks into
-// fully-covered ones (every member moves → the .xdlstack file travels too,
+// fully-covered ones (every member moves → the .schlorpstack file travels too,
 // no removal notice) and partial ones (only some members move → those
 // members leave the stack, shown as a removal notice).
 // `stacks` entries look like { id, name, items: [basename] }.

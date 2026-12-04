@@ -1070,7 +1070,7 @@
     </div>
     <script>
       "use strict";
-      const STORAGE_KEY = "xdl.queue.v1";
+      const STORAGE_KEY = "schlorp.queue.v1";
       const MAX_LOG = 500;
       const MAX_QUEUE_LINES = 200;
       const $ = (id) => document.getElementById(id);
@@ -1338,7 +1338,7 @@
       if(prNovncLink){prNovncLink.href=vnc;prNovncLink.title=`VNC at ${vnc}`}
       if(prNovncLinkTop){prNovncLinkTop.href=vnc;prNovncLinkTop.title=`VNC at ${vnc}`}
       function saveQueueState(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(queueState))}catch{}}
-      function loadQueueState(){try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return;const parsed=JSON.parse(raw);if(!parsed||!Array.isArray(parsed.items))return;queueState={folder:typeof parsed.folder==="string"?parsed.folder:"",maxQuality:typeof parsed.maxQuality==="string"?parsed.maxQuality:"",items:parsed.items.map(item=>{const status=["queued","running","done","error"].includes(item.status)?item.status:"queued";return{id:String(item.id||`${Date.now()}-${Math.random()}`),link:String(item.link||"").trim(),status:status==="running"?"error":status,message:status==="running"?"Interrupted — page was reloaded. Hit Retry.":String(item.message||"Queued"),downloads:Array.isArray(item.downloads)?item.downloads.map(x=>String(x||"").trim()).filter(Boolean):[]}}).filter(i=>i.link)}}catch{}}
+      function loadQueueState(){try{const legacy=localStorage.getItem("xdl.queue.v1");if(legacy!==null){if(localStorage.getItem(STORAGE_KEY)===null)localStorage.setItem(STORAGE_KEY,legacy);localStorage.removeItem("xdl.queue.v1")}}catch{}try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return;const parsed=JSON.parse(raw);if(!parsed||!Array.isArray(parsed.items))return;queueState={folder:typeof parsed.folder==="string"?parsed.folder:"",maxQuality:typeof parsed.maxQuality==="string"?parsed.maxQuality:"",items:parsed.items.map(item=>{const status=["queued","running","done","error"].includes(item.status)?item.status:"queued";return{id:String(item.id||`${Date.now()}-${Math.random()}`),link:String(item.link||"").trim(),status:status==="running"?"error":status,message:status==="running"?"Interrupted — page was reloaded. Hit Retry.":String(item.message||"Queued"),downloads:Array.isArray(item.downloads)?item.downloads.map(x=>String(x||"").trim()).filter(Boolean):[]}}).filter(i=>i.link)}}catch{}}
       function hasPendingItems(){return queueState.items.some(i=>i.status!=="done")}
       function updateQueueProgress(){
         const total=queueState.items.length;

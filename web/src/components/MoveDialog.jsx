@@ -8,7 +8,7 @@ import { askSameName, endSameNameBatch } from "./SameNamePrompt.jsx";
 //
 // `stackNotice` ({ count, stackNames }) warns that partially-selected stacks
 // lose members on move. `stackMoves` ([{ id, name, files }]) are fully-selected
-// stacks: each moves as a unit first (the .xdlstack travels with its members,
+// stacks: each moves as a unit first (the .schlorpstack travels with its members,
 // no notice), then the remaining files move one request per file so the bar
 // tracks real current/total.
 // `autoTarget` (drag onto a folder): starts moving into that folder right

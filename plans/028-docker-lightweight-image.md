@@ -1,9 +1,9 @@
 # 028 — Docker build: lightweight image + faster build
 
-> Project: **xdl** (schlorp) media downloader.
+> Project: **schlorp** media downloader.
 > Date: 2026-09-21. Status: **Planned**.
 > Trigger: "build file is too huge, takes lots of time to build — are we using alpine? …use a lightweight image and make build faster, remove the not needed packages."
-> Scope: `Dockerfile` + `docker/entrypoint.sh` + `docker-compose.yml` + tests + AGENTS.md note only. No app logic changes. No VPN/gluetun/xdl-bridge changes (red line).
+> Scope: `Dockerfile` + `docker/entrypoint.sh` + `docker-compose.yml` + tests + AGENTS.md note only. No app logic changes. No VPN/gluetun/schlorp-bridge changes (red line).
 
 ---
 
@@ -31,7 +31,7 @@ Produce a Docker image that is:
 | `novnc` | `vnc-start` (`/usr/share/novnc/utils/novnc_proxy`), UI noVNC link (:6778) | **KEEP** |
 | `websockify` | `vnc-start` fallback kill + `novnc` dep | **KEEP** |
 | `procps` | nothing — entrypoint already writes a `ps` shim *specifically to avoid needing it* (`entrypoint.sh:77-86`) | **REMOVE** |
-| `socat` | legacy compat bridge only (`entrypoint.sh:15-19` :3000/5900/7900). AGENTS.md says host publishing now goes through `xdl-bridge`; these are the old gluetun-era ports. | **REMOVE** (see §4.1 decision) |
+| `socat` | legacy compat bridge only (`entrypoint.sh:15-19` :3000/5900/7900). AGENTS.md says host publishing now goes through `schlorp-bridge`; these are the old gluetun-era ports. | **REMOVE** (see §4.1 decision) |
 | `fonts-liberation` | Chromium font rendering / CloakBrowser fingerprint | **KEEP** (small) |
 | `ca-certificates` | node/https + browser | **KEEP** |
 | `libnspr4 libnss3 libatk* libxcomposite1 libatspi2.0-0` | CloakBrowser Chromium shared libs | **KEEP** (glibc-only, see §3) |
@@ -51,7 +51,7 @@ Produce a Docker image that is:
 |---|---|---|
 | Base image | **Stay `node:20-bookworm-slim`** | CloakBrowser binary is glibc; Alpine needs a shim that risks stealth → not "no-brainer" trade |
 | `procps` | **Remove** | Redundant (`ps` shim + `/proc` scans already in entrypoint) |
-| `socat` + compat bridge block (`entrypoint.sh:14-19`) | **Remove** | Legacy gluetun-era ports; host publishing is via xdl-bridge |
+| `socat` + compat bridge block (`entrypoint.sh:14-19`) | **Remove** | Legacy gluetun-era ports; host publishing is via schlorp-bridge |
 | VNC stack | **Keep** (it's actively used) | VNC is the visible UI path to a headful browser |
 | ffmpeg | **Keep** | HLS/DASH muxing is core; without it downloads degrade to video-only |
 | Chromium binary | **Seed `/data/cloakbrowser` during build** so the named volume copy-up provides it; no runtime re-download (§4.2) | Removes the "download 200MB on first job" delay AND the double-storage |

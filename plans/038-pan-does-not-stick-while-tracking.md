@@ -3,8 +3,8 @@
 **Date:** 2026-09-29
 **Status:** Planned (not started — recorded from a user bug report)
 **Trigger:** User: "in file viewer when stabilization is active, and i have zoomed in, that time pan does not work, i can pan but when i leave my mouse it snaps to middle of the video"
-**Project:** **xdl** — web UI, `web/src/components/FileViewer.jsx` (the tracker's auto-center pass).
-**Queue position:** next xdl plan after `037-stabilize-across-seeks.md` (Done).
+**Project:** **schlorp** — web UI, `web/src/components/FileViewer.jsx` (the tracker's auto-center pass).
+**Queue position:** next schlorp plan after `037-stabilize-across-seeks.md` (Done).
 
 ## 1. The report, precisely
 
