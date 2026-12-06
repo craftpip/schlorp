@@ -832,6 +832,9 @@
         position:relative;flex:0 0 86px;width:86px;align-self:flex-start;
         position:sticky;top:76px;
       }
+      .media-timeline-controls{display:inline-flex;align-items:center;gap:5px;font-size:11px;flex-wrap:wrap}
+      .media-timeline-controls select{max-width:140px;height:29px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);font:inherit;padding:0 4px}
+      .media-range-season{white-space:normal;overflow-wrap:break-word;display:inline-block;line-height:1.2}
       .media-range-rail{
         width:72px;
         max-height:calc(100vh - 100px);overflow-y:auto;

@@ -15,6 +15,8 @@ import { useMediaTasks, MediaTasksPanel, UploadDropOverlay, VaultLockedBanner, f
 import { moveKeys, pileLandMember, planDetach, planJoin } from "../lib/stackDrag.js";
 import { roaming as wasdRoaming, leave as wasdLeave, covered as wasdCovered, enter as wasdEnter } from "../lib/wasdNav.js";
 
+import { dateTimelineGroups } from "../lib/timelineGroups.js";
+
 const ROT_STORE_KEY = "schlorp_viewer_rotations";
 function readMediaRotation(fp) {
   if (!fp) return 0;
@@ -230,6 +232,18 @@ export default function Media() {
   // Range-ruler rail (plan 034): files per range. Default 100; server value
   // from GET /api/client-config (MEDIA_RANGE_SIZE) wins when it lands.
   const [rangeSize, setRangeSize] = useState(100);
+  const [timelineMode, setTimelineMode] = useState(() => {
+    try { const mode = localStorage.getItem("schlorp_timeline_mode"); return ["clusters", "calendar"].includes(mode) ? mode : "count"; } catch { return "count"; }
+  });
+  const [timelineGap, setTimelineGap] = useState(() => {
+    try { const gap = Number(localStorage.getItem("schlorp_timeline_gap")); return [1, 6, 24].includes(gap) ? gap : 6; } catch { return 6; }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("schlorp_timeline_mode", timelineMode);
+      localStorage.setItem("schlorp_timeline_gap", String(timelineGap));
+    } catch { /* Storage may be unavailable. */ }
+  }, [timelineMode, timelineGap]);
   useEffect(() => {
     fetch("/api/client-config").then((r) => r.json()).then((j) => {
       const n = Number(j && j.rangeSize);
@@ -2923,18 +2937,18 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
     }
     return m;
   }, [closingSpreadId, gridVisible, folderStacks]);
-  // Range-ruler rail (plan 034): partition the file position space (viewable
-  // order) into 50-file ranges. Display order always follows the grid
+  // Range-ruler rail: partition viewable order by count or creation dates.
+  // Display order always follows the grid
   // top→bottom — ONLY the Gallery labels differ: they count from 0 at the
   // bottom (N=120: 120-100, 100-50, 50-0). Other sorts label from the top
-  // (1-50, 51-100). Piles are atomic: a pile straddling a boundary belongs
+  // from the top. Piles are atomic: a pile straddling a boundary belongs
   // wholly to the range holding its first member in view order.
   const isGalleryRail = sort === "custom" && !inPlaylistView;
   const rangeSegments = useMemo(() => {
     if (!isGrid || !gridW) return [];
     const list = inPlaylistView && playlistItemsForView ? playlistItemsForView : filtered.filter((it) => !it.dir);
     const n = list.length;
-    if (n <= RANGE_SIZE) return [];
+    if (!n || (timelineMode === "count" && n <= RANGE_SIZE)) return [];
     // Pile membership: member rowKey -> pile stackId + first-member index.
     const memberPile = new Map();
     const pileFirstIdx = new Map();
@@ -2958,9 +2972,15 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
     // Chunk of a view-order index. Normal sorts anchor chunks at the top;
     // Gallery anchors at the bottom counting from 0 (bottom item = 0).
     // Display index k always runs top→bottom in grid order — never reversed.
-    const count = Math.ceil(n / RANGE_SIZE);
+    const dated = timelineMode === "count" ? null : dateTimelineGroups(list, {
+      mode: timelineMode,
+      gapHours: timelineGap,
+      anchorIndex: (idx) => pileFirstIdx.get(memberPile.get(rowKey(list[idx]))) ?? idx,
+    });
+    const count = dated ? dated.groups.length : Math.ceil(n / RANGE_SIZE);
     const chunkOf = (idx) => (isGalleryRail ? Math.floor((n - 1 - idx) / RANGE_SIZE) : Math.floor(idx / RANGE_SIZE));
     const segOf = (idx, key) => {
+      if (dated) return dated.groupOf[idx];
       const sid = memberPile.get(key);
       const c = sid != null && pileFirstIdx.has(sid) ? chunkOf(pileFirstIdx.get(sid)) : chunkOf(idx);
       return isGalleryRail ? count - 1 - c : c;
@@ -2968,13 +2988,15 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
     const segs = [];
     for (let k = 0; k < count; k++) {
       let label;
-      if (isGalleryRail) {
+      if (dated) {
+        label = dated.groups[k].dates;
+      } else if (isGalleryRail) {
         const j = count - 1 - k; // chunk from the bottom (0 = bottom chunk)
         label = `${Math.min((j + 1) * RANGE_SIZE, n)}-${j * RANGE_SIZE}`;
       } else {
         label = `${k * RANGE_SIZE + 1}-${Math.min((k + 1) * RANGE_SIZE, n)}`;
       }
-      segs.push({ idx: k, label, keys: [], minis: [] });
+      segs.push({ idx: k, label, ...(dated ? dated.groups[k] : {}), keys: [], minis: [] });
     }
     list.forEach((it, idx) => {
       const key = rowKey(it);
@@ -3001,7 +3023,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
       seg.target = seg.keys.length ? seg.keys[0] : null;
     }
     return segs;
-  }, [isGrid, gridW, filtered, playlistItemsForView, inPlaylistView, stacksActive, sort, folder, rangeSize]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isGrid, gridW, filtered, playlistItemsForView, inPlaylistView, stacksActive, sort, folder, rangeSize, timelineMode, timelineGap]); // eslint-disable-line react-hooks/exhaustive-deps
   // Key -> range idx (for scroll-spy active state). Pile members map via
   // their pile's first member, matching the atomic assignment above.
   const keyRangeMap = useMemo(() => {
@@ -3011,6 +3033,11 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
   }, [rangeSegments]);
   const showRail = isGrid && !!gridW && rangeSegments.length > 0;
   const [activeRangeIdx, setActiveRangeIdx] = useState(null);
+  useEffect(() => {
+    setActiveRangeIdx(null);
+    setHoverPreview(null);
+    jumpRailRef.current = null;
+  }, [timelineMode, timelineGap]);
   // Rail overflow edge shadows: which sides can scroll further.
   const [railEdges, setRailEdges] = useState({ top: false, bottom: false });
   // (No scroll-sync echo guards needed: sync is one-way page→rail, and the
@@ -3323,10 +3350,11 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           // Gallery counts ranges from 0 at the bottom, so seasons run reversed
           // (bottom = S1, top = S{count}); other sorts run S1 at the top.
           const season = isGalleryRail ? rangeSegments.length - seg.idx : seg.idx + 1;
+          const title = seg.title ? `${seg.title} · ${seg.keys.length} items${timelineMode === "calendar" ? ` · ${seg.dates}` : ""}` : `Season ${season} · Items ${seg.label}`;
           return (
             <button key={seg.idx} data-testid="media-range-ruler-seg" data-range-idx={seg.idx} data-active={active ? "true" : "false"}
               type="button" className="media-range-seg" onClick={() => jumpToRange(seg)}
-              title={`Season ${season} · Items ${seg.label}`}>
+              title={title}>
               <span className="media-range-minis">
                 {seg.minis.length ? seg.minis.map((mm, mi) => (
                   mi === 1 ? (
@@ -3341,10 +3369,10 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
                 )) : <span className="media-range-mini-fallback"><i className="bi bi-image" /></span>}
               </span>
               <span className="media-range-progress" />
-              <span className="media-range-label" title={`Season ${season} · Items ${seg.label} — Jump to range start`}
+              <span className="media-range-label" title={`${title} — Jump to range start`}
                 onClick={(e) => { e.stopPropagation(); jumpToRange(seg); }}>
-                <span className="media-range-season">S{season}</span>
-                <span className="media-range-range">{seg.label}</span>
+                <span className="media-range-season">{seg.shortLabel || `S${season}`}</span>
+                <span className="media-range-range">{seg.title ? `${seg.keys.length} items` : seg.label}</span>
               </span>
             </button>
           );
@@ -4799,6 +4827,19 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           {sortBarBtn("size", "Size", "media-sortbar-size", "⇧3")}
           {sortBarBtn("time", "Time", "media-sortbar-time", "⇧4")}
         </span>
+        {isGrid && <span className="media-timeline-controls">
+          <label htmlFor="media-timeline-mode">Timeline</label>
+          <select id="media-timeline-mode" data-testid="media-timeline-mode" value={timelineMode} onChange={(e) => setTimelineMode(e.target.value)}>
+            <option value="count">Fixed items</option>
+            <option value="clusters">Created together</option>
+            <option value="calendar">Calendar seasons</option>
+          </select>
+          {timelineMode === "clusters" && <select aria-label="Creation gap between groups" title="Start a new group when adjacent files were created more than this far apart" value={timelineGap} onChange={(e) => setTimelineGap(Number(e.target.value))}>
+            <option value={1}>1h gap</option>
+            <option value={6}>6h gap</option>
+            <option value={24}>24h gap</option>
+          </select>}
+        </span>}
         </div>
         <button data-testid="media-menu-toggle" type="button" className="btn btn-sm btn-outline-secondary media-menu-toggle" onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} aria-controls="media-toolbar media-side-controls" aria-label={menuOpen ? "Hide filters" : "Show filters"} title={menuOpen ? "Hide filters (Esc)" : "Show filters"} style={{ position: "relative", height: 31, width: 31, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, flex: "0 0 auto" }}>
           <span className="btn-kbd-hint">Esc</span>
