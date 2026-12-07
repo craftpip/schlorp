@@ -4,6 +4,8 @@ import PlaylistHoverMenu from "./PlaylistHoverMenu.jsx";
 import { usePlaylists } from "../store/PlaylistsContext.jsx";
 import ConfirmModal from "./ConfirmModal.jsx";
 import AlertModal from "./AlertModal.jsx";
+import CropEditor from "./CropEditor.jsx";
+import { cropKey, croppedUrl } from "../lib/cropImage.js";
 
 const ROT_STORE_KEY = "schlorp_viewer_rotations";
 function readFileRotation(fp) {
@@ -1392,7 +1394,7 @@ function deriveTitleLocal(url, filePath) {
     return u.hostname.replace(/^www\./, "") + u.pathname.slice(0, 40);
   } catch { return url; }
 }
-export default function FileViewer({ src, title, name, filePath, url, file, viewable, idx, onPrev, onNext, onGoto, onClose, onDeleted, compareSrc, compareLabel }) {
+export default function FileViewer({ src, title, name, filePath, url, file, viewable, idx, onPrev, onNext, onGoto, onClose, onDeleted, compareSrc, compareLabel, crop, onCrop, startCrop }) {
   const effFilePath = filePath || file?.filePath || "";
   const effUrl = url || file?.url || "";
   const effSrc = src || (effFilePath ? toMediaUrlLocal(effFilePath) : "");
@@ -1565,6 +1567,37 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
   const gifAsVideoEff = isGif && gifAsVideo;
   const showImage = isImage && !gifAsVideoEff;
   const isFormatKnown = isVideo || isAudio || isImage;
+  // --- Crop (non-destructive). `crop` is this file's saved rectangle; the
+  // image shown is a cropped copy made in memory, the file itself is whole.
+  // Ctrl+C / the Crop button open the editor, which works on the original.
+  const cropEff = showImage && !isGif && crop ? crop : null;
+  const canCrop = showImage && !isGif && !!onCrop && !loading;
+  const [cropOpen, setCropOpen] = useState(false);
+  const cropOpenRef = useRef(false);
+  cropOpenRef.current = cropOpen;
+  const canCropRef = useRef(false);
+  canCropRef.current = canCrop;
+  const [cropMade, setCropMade] = useState(null); // { key, url }
+  const cropWant = cropEff && !loading ? cropKey(loadedUrl, cropEff) : null;
+  useEffect(() => {
+    if (!cropWant) return undefined;
+    let dead = false;
+    // If the cropped copy can't be made, show the whole image rather than nothing.
+    croppedUrl(loadedUrl, cropEff, ext).then(
+      (u) => { if (!dead) setCropMade({ key: cropWant, url: u }); },
+      () => { if (!dead) setCropMade({ key: cropWant, url: loadedUrl }); },
+    );
+    return () => { dead = true; };
+  }, [cropWant]); // eslint-disable-line react-hooks/exhaustive-deps
+  const imgSrc = cropEff ? (cropMade && cropMade.key === cropWant ? cropMade.url : undefined) : loadedUrl;
+  useEffect(() => { setCropOpen(false); }, [filePathEff]);
+  // Opened from the library's "Crop" menu item: go straight to the editor.
+  const startCropRef = useRef(startCrop ? filePathEff : null);
+  useEffect(() => {
+    if (!canCrop || startCropRef.current !== filePathEff) return;
+    startCropRef.current = null;
+    setCropOpen(true);
+  }, [canCrop, filePathEff]);
   const hasPrev = idx != null && idx > 0;
   const hasNext = idx != null && viewable && idx < viewable.length - 1;
   const total = viewable ? viewable.length : 0;
@@ -3229,6 +3262,12 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
       const isRight = k === "ArrowRight" || k === "d" || k === "D";
       const isUp = k === "ArrowUp" || k === "w" || k === "W";
       const isDown = k === "ArrowDown" || k === "s" || k === "S";
+      if (cropOpenRef.current) return;
+      // Ctrl+C: crop this image (a text selection still copies as usual).
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k.toLowerCase() === "c") {
+        if (canCropRef.current && !String((window.getSelection && window.getSelection()) || "")) { e.preventDefault(); setCropOpen(true); }
+        return;
+      }
       if ((k === "/" || k === "?") && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault(); setShowHelp((v) => !v); return;
       }
@@ -3676,7 +3715,7 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
             </div>
           )}
           {loading ? null : showImage ? (
-            <img key={loadedUrl} ref={imgRef} src={loadedUrl} alt={titleEff} onContextMenu={(e) => e.preventDefault()} draggable={false} onLoad={() => setMediaReady(true)} onError={isGif ? () => setGifAsVideo(true) : () => setMediaReady(true)} style={{ width: mediaW, height: mediaH, objectFit: "contain", background: "#000", borderRadius: 0, opacity: mediaReady ? 1 : 0, transition: (!tracking && (zoom===1 || zoomGlide)) ? "opacity .45s ease, transform 0.15s" : "opacity .45s ease", transform: tracking ? trackViewRef.current.transform : `translate(${pan.x}px, ${pan.y}px) rotate(${rotate}deg) scale(${zoom})`, transformOrigin: origin, WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }} />
+            <img key={loadedUrl} ref={imgRef} src={imgSrc} alt={titleEff} onContextMenu={(e) => e.preventDefault()} draggable={false} onLoad={() => setMediaReady(true)} onError={isGif ? () => setGifAsVideo(true) : () => setMediaReady(true)} style={{ width: mediaW, height: mediaH, objectFit: "contain", background: "#000", borderRadius: 0, opacity: mediaReady ? 1 : 0, transition: (!tracking && (zoom===1 || zoomGlide)) ? "opacity .45s ease, transform 0.15s" : "opacity .45s ease", transform: tracking ? trackViewRef.current.transform : `translate(${pan.x}px, ${pan.y}px) rotate(${rotate}deg) scale(${zoom})`, transformOrigin: origin, WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }} />
           ) : gifAsVideoEff ? (
             <video
               key={loadedUrl}
@@ -3798,6 +3837,9 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
             {(isImage || isVideo || gifAsVideoEff) && (
               <button type="button" tabIndex={-1} className="btn btn-sm btn-outline-secondary" onClick={rotateFile} title={`Rotate 90° (⇧R)` + (rotate ? ` · now ${rotate}°` : "")} style={{ position: "relative", padding: "4px 8px", fontSize: 11 }}><span className="btn-kbd-hint">⇧R</span><i className="bi bi-arrow-clockwise" /> Rotate</button>
             )}
+            {canCrop && (
+              <button type="button" tabIndex={-1} data-testid="viewer-crop" className={`btn btn-sm ${cropEff ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setCropOpen(true)} title={cropEff ? "Cropped — change the crop or go back to the original (Ctrl+C)" : "Crop (Ctrl+C) — the original file is kept"} style={{ position: "relative", padding: "4px 8px", fontSize: 11 }}><span className="btn-kbd-hint">Ctrl C</span><i className="bi bi-crop" /> {cropEff ? "Cropped" : "Crop"}</button>
+            )}
             <button type="button" tabIndex={-1} className="btn btn-sm" onClick={cycleEndMode} title={`End mode: ${endMode} (r)`} style={{ position: "relative", padding: "4px 6px", fontSize: 11, minWidth: 52, borderRadius: 6, border: "1px solid " + (endMode !== "none" ? "transparent" : "var(--border)"), background: endMode === "next" ? "#6366f1" : endMode === "repeat" ? "#10b981" : endMode === "random" ? "#8b5cf6" : "var(--surface-2)", color: endMode !== "none" ? "#fff" : "var(--muted)" }}>
               <span className="btn-kbd-hint">R</span>
               <i className={`bi ${endMode === "next" ? "bi-skip-forward-fill" : endMode === "repeat" ? "bi-repeat" : endMode === "random" ? "bi-shuffle" : "bi-arrow-repeat"}`} /> {endMode === "next" ? "Next" : endMode === "repeat" ? "Loop" : endMode === "random" ? "Shuffle" : "End"}
@@ -3818,6 +3860,14 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
       </div>
     </div>
     {showHelp && <ShortcutsHelp active="viewer" onClose={() => setShowHelp(false)} />}
+    {cropOpen && canCrop && (
+      <CropEditor
+        src={loadedUrl}
+        crop={cropEff}
+        onCancel={() => setCropOpen(false)}
+        onApply={(rect) => { setCropOpen(false); setZoom(1); setOrigin("50% 50%"); setPan({ x: 0, y: 0 }); onCrop(rect); }}
+      />
+    )}
     <ConfirmModal
       open={confirmOpen}
       title="Delete file"

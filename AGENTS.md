@@ -70,6 +70,7 @@
 | GET/POST | `/api/config` | `{key,value}` | schema groups | Settings page: friendly schema (`settingsSchema()`), type-checked; keys set by the container env are `lockedByContainer` (409 on save) |
 | POST | `/api/restart` | JSON: `force` (opt) | `{ ok }` | Exits so Docker restarts the app (409 while a job runs unless forced) |
 | GET/POST/DELETE | `/api/compare` | POST JSON: `main`, `source` (media-relative); DELETE JSON: `main` | `{ ok, links }` / `{ ok, main, source }` / `{ ok, removed }` | Image compare links (`.mediacompare.json`, root, gitignored). Shift+drag file1 onto file2 = main file2 → source file1; right-click file2 → Unbind compare. Listings tag main files with `compareWith`; links follow rename/move/lock/delete |
+| GET/POST/DELETE | `/api/crop` | POST JSON: `file` (media-relative), `rect` `{x,y,w,h}` (fractions 0..1 of the original); DELETE JSON: `file` | `{ ok, crops }` / `{ ok, file, crop }` / `{ ok, removed }` | Non-destructive photo crop (`.mediacrop.json`, root, gitignored): only the rectangle is stored, the file is never changed. Viewer: Ctrl+C or the Crop button opens the editor on the original (Enter apply, Esc cancel, "Revert to original"); the viewer shows a cropped copy made in memory, grid tiles crop with CSS. A whole-image rect = no crop. Crops follow rename/move/lock/delete |
 | PUT | `/api/mediaorder` | JSON: `folder` (opt), `flat` (opt), `order` (array, req) | `{ ok, scope, order }` | Saves custom grid order (deduped, sanitized, max 20000) |
 
 ## Environment Variables (all optional, defaults in parens)
@@ -135,6 +136,7 @@ scan-videos/site-hosts.js     → { SITE_HOSTS, hostMatchesSite, siteOfHostname 
 scan-videos/media-crypto.js   → { encryptFileInPlace(pub), decryptFileInPlace(priv), decryptRange(priv), createDecryptStream, encryptIterableToFile(pub), readFileHeader, createVault, openVault(slot), setVaultSlot, vaultPublicKey, isLockableName, ... }  // plan 039 v3
 scan-videos/media-vault.js    → { createMediaVault({ mediaDir, rootDir, isProtected }) }  // setup/unlock(slot)/lock/setSlot, encryptKey()/decryptKey(), per-drive copies, lock cache, created-time overrides
 scan-videos/media-compare.js  → { createCompareStore({ file }), normRel }  // main → source image compare links: bind/unbind/rename/renamePrefix/forget
+scan-videos/media-crop.js     → { createCropStore({ file }), normRect, isFullRect }  // non-destructive photo crops: set/clear/rename/renamePrefix/forget
 scan-videos/pattern-auth.js   → { createPatternAuth({ rootDir }) }  // password/pattern hashes, rate limiter, sessions, prefs, .env password migration
 scan-videos/legacy-names.js   → { STACK_EXT, STACK_FILE_RE, adoptLegacyFile(Sync), adoptLegacyStackFile, isHiddenMetaName }  // project was renamed xdl → schlorp: old `.xdl-*` files / `.xdlstack` are renamed on first sight
 ```

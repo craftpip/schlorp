@@ -55,6 +55,7 @@ const VIEWER_SECTIONS = [
     { keys: ["v", ">"], desc: "Faster playback (+0.1×)" },
     { keys: ["hold ⇧"], desc: "Hold to pause video (resume on release)" },
     { keys: ["⇧R"], desc: "Rotate 90° clockwise (persists per file)" },
+    { keys: ["Ctrl", "C"], desc: "Crop the photo (the original is kept; open again to change or revert)" },
   ] },
   { heading: "Saved & delete", rows: [
     { keys: ["hold F"], desc: "Keep save popup open for this file" },

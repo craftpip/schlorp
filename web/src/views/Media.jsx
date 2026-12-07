@@ -16,6 +16,7 @@ import { moveKeys, pileLandMember, planDetach, planJoin } from "../lib/stackDrag
 import { roaming as wasdRoaming, leave as wasdLeave, covered as wasdCovered, enter as wasdEnter } from "../lib/wasdNav.js";
 
 import { dateTimelineGroups } from "../lib/timelineGroups.js";
+import { cropCoverStyle } from "../lib/cropImage.js";
 
 const ROT_STORE_KEY = "schlorp_viewer_rotations";
 function readMediaRotation(fp) {
@@ -253,6 +254,20 @@ export default function Media() {
   const gridRef = useRef(null);
   const filterInputRef = useRef(null);
   const clampRatio = (r) => Math.min(2.2, Math.max(0.55, Number(r) || NaN));
+  // Photo crops (non-destructive): media-relative path → { x, y, w, h } in
+  // fractions of the original. Tiles and the viewer show only that part.
+  const [crops, setCrops] = useState({});
+  const natRatiosRef = useRef({});
+  const loadCropsRef = useRef(null);
+  loadCropsRef.current = () => {
+    fetch("/api/crop", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j && j.ok && j.crops) setCrops(j.crops); }).catch(() => {});
+  };
+  useEffect(() => { loadCropsRef.current(); }, []);
+  const mediaRelOfItem = (it) => { const k = rowKey(it); if (it && it._isPlaylistItem) return k; return folder ? `${folder}/${k}` : k; };
+  const isCropImage = (it) => !!it && !it.dir && fileCategory(it.displayName || it.name) === "photo";
+  const cropOf = (it) => (isCropImage(it) && crops[mediaRelOfItem(it)]) || null;
+  const [cropOnOpenKey, setCropOnOpenKey] = useState(null);
+  useEffect(() => { if (viewerKey == null) setCropOnOpenKey(null); }, [viewerKey]);
   // Rotation-aware tile sizing: a 90/270° rotated file displays transposed,
   // so its tile ratio is inverted (portrait poster -> landscape tile).
   // Bumped when the viewer saves a rotation (viewer close) or another tab
@@ -270,7 +285,8 @@ export default function Media() {
   };
   const effRatioFor = (it, key) => {
     void rotVersion;
-    const raw = parseFloat(ratios[key]) || it.ratio || 1;
+    const crop = cropOf(it);
+    const raw = (natRatiosRef.current[key] || parseFloat(ratios[key]) || it.ratio || 1) * (crop ? crop.w / crop.h : 1);
     const rot = tileRotFor(it, key);
     const transposed = rot === 90 || rot === 270;
     return clampRatio(transposed ? 1 / raw : raw);
@@ -298,6 +314,7 @@ export default function Media() {
     const nw = e.currentTarget.naturalWidth;
     const nh = e.currentTarget.naturalHeight;
     if (!nw || !nh) return;
+    natRatiosRef.current[rk] = nw / nh; // unclamped, for cropped tiles
     const r = clampRatio(nw / nh);
     setRatios((prev) => (prev[rk] === r ? prev : { ...prev, [rk]: r }));
   };
@@ -747,9 +764,11 @@ export default function Media() {
       const j = await r.json();
       if (seq !== loadSeqRef.current) return;
       if (!j.ok) throw new Error(j.error || "failed");
+      loadCropsRef.current();
       const fresh = (j.items || []).filter((it) => it.dir || !isPosterFile(it.displayName || it.name));
       const keyOf = (it) => (isFlat ? it.rel || it.name : it.name);
       if (clear) {
+        natRatiosRef.current = {};
         setRatios({});
         setImgErr({});
         setThumbLoaded({});
@@ -1892,7 +1911,22 @@ const collapseSpreadUnlessMember = (fid) => {
     setSearchParams(ns);
   };
   // --- Image compare (main ← source). Paths are media-relative. ---
-  const mediaRelOfItem = (it) => { const k = rowKey(it); if (it && it._isPlaylistItem) return k; return folder ? `${folder}/${k}` : k; };
+  const saveCrop = async (it, rect) => {
+    if (!it) return;
+    const file = mediaRelOfItem(it);
+    try {
+      const r = await fetch("/api/crop", { method: rect ? "POST" : "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rect ? { file, rect } : { file }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      setCrops((prev) => {
+        const next = { ...prev };
+        if (rect && j.crop) next[file] = j.crop; else delete next[file];
+        return next;
+      });
+    } catch (e) {
+      setAlertState({ open: true, title: "Crop failed", message: e.message || String(e) });
+    }
+  };
   const isCompareImage = (it) => !!it && !it.dir && /^(photo|gif)$/.test(fileCategory(it.displayName || it.name));
   const setCompareLocal = (mainKey, source) => setItems((prev) => prev.map((x) => {
     if (x.dir || rowKey(x) !== mainKey) return x;
@@ -2215,7 +2249,7 @@ const collapseSpreadUnlessMember = (fid) => {
       if (w > max) w = max;
       return { it, i, h: GRID_TARGET_H, w, isDir: false };
     });
-  }, [isGrid, gridW, filtered, ratios, rotVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isGrid, gridW, filtered, ratios, rotVersion, crops]); // eslint-disable-line react-hooks/exhaustive-deps
   // 1 click / tap = select only; double-click / double-tap = open.
   const selectOnly = (it) => { const k = rowKey(it); setSelKeys(new Set([k])); setAnchorKey(k); setSelectedKey(k); };
   const openItem = (it) => {
@@ -2429,6 +2463,11 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
     const tileRotStyle = tileTransposed
       ? { position: "absolute", left: "50%", top: "50%", width: h, height: w, transform: `translate(-50%,-50%) rotate(${tileRot}deg)` }
       : tileRot === 0 ? {} : { transform: `rotate(${tileRot}deg)` };
+    // Cropped photo: a box the size of the (rotated) tile clips an enlarged,
+    // shifted image so only the cropped part shows.
+    const tileCrop = isDir ? null : cropOf(it);
+    const cropBoxW = tileTransposed ? h : w, cropBoxH = tileTransposed ? w : h;
+    const tileCropRatio = tileCrop ? (natRatiosRef.current[rk] || parseFloat(ratios[rk]) || it.ratio || (cropBoxW / cropBoxH) * (tileCrop.h / tileCrop.w)) : 1;
     const markLoaded = (e) => {
       onImgLoad(e, rowKey(it));
       const k = rowKey(it);
@@ -2524,6 +2563,10 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
             )}
             {asVideo ? (
               <video src={src} autoPlay muted loop playsInline preload="metadata" onLoadedData={markVideoLoaded} onError={markErr} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#000", borderRadius: highlight || stackColor ? 10 : 0, opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...tileRotStyle }} />
+            ) : tileCrop ? (
+              <span data-testid="media-tile-cropped" style={{ position: "absolute", left: "50%", top: "50%", width: cropBoxW, height: cropBoxH, overflow: "hidden", display: "block", transform: `translate(-50%,-50%) rotate(${tileRot}deg)` }}>
+                <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={markLoaded} onError={markErr} style={{ display: "block", background: "#000", opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...cropCoverStyle(tileCrop, tileCropRatio, cropBoxW, cropBoxH) }} />
+              </span>
             ) : (
               <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={markLoaded} onError={markErr} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#000", borderRadius: highlight || stackColor ? 10 : 0, opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...tileRotStyle }} />
             )}
@@ -2569,6 +2612,11 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         {!isDir && it.compareWith && (
           <span data-testid="media-tile-compare" title={`Compares with ${String(it.compareWith).split("/").pop()} — right-click to unbind`} style={{ position: "absolute", top: !it.locked && vaultOn ? 32 : 6, right: 6, zIndex: 3, width: 22, height: 22, borderRadius: 999, display: "grid", placeItems: "center", background: "rgba(99,102,241,.85)", color: "#fff", pointerEvents: "none" }}>
             <i className="bi bi-layout-split" style={{ fontSize: 11 }} />
+          </span>
+        )}
+        {tileCrop && (
+          <span data-testid="media-tile-crop" title="Cropped — the original is kept (right-click to change or revert)" style={{ position: "absolute", bottom: 22, right: 6, zIndex: 3, width: 22, height: 22, borderRadius: 999, display: "grid", placeItems: "center", background: "rgba(0,0,0,.55)", color: "#fff", pointerEvents: "none" }}>
+            <i className="bi bi-crop" style={{ fontSize: 11 }} />
           </span>
         )}
         {compareDragging && compareDragging !== rk && isCompareImage(it) && (
@@ -2758,7 +2806,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
       if (w > max) w = max;
       return { ...entry, w, h: GRID_TARGET_H };
     });
-  }, [isGrid, gridW, gridVisible, ratios, rotVersion, folder]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isGrid, gridW, gridVisible, ratios, rotVersion, crops, folder]); // eslint-disable-line react-hooks/exhaustive-deps
   // --- Grid windowing (plan 012 follow-up) ---
   // Large grids render only the rows near the viewport. The wrap is computed in
   // pure JS from the same widths the tiles use, so the row count and total
@@ -2812,7 +2860,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
       out.totalH = 0;
     }
     return out;
-  }, [gridVisibleWithWidths, filesW, gridW, rotVersion, ratios, folder]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gridVisibleWithWidths, filesW, gridW, rotVersion, ratios, crops, folder]); // eslint-disable-line react-hooks/exhaustive-deps
   const gridVirtualOn = gridLayout.ok && gridVisibleWithWidths.length > VIRT_MIN;
   const gridRowH = GRID_TARGET_H + GRID_GAP;
   useEffect(() => {
@@ -5128,6 +5176,9 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
               onDeleted={handleViewerDeleted}
               compareSrc={cmp ? cmp.src : undefined}
               compareLabel={cmp ? cmp.label : undefined}
+              crop={cropOf(it) || undefined}
+              onCrop={isCropImage(it) ? (rect) => saveCrop(it, rect) : undefined}
+              startCrop={cropOnOpenKey === keyName}
             />
           </div>
         );
@@ -5206,6 +5257,12 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           const e = ctxMenu && ctxMenu.entry;
           if (!e || e.kind !== "file" || !e.it || !e.it.compareWith) return null;
           return { label: `Unbind compare (${String(e.it.compareWith).split("/").pop()})`, onUnbind: () => unbindCompare(e.it) };
+        })()}
+        crop={(() => {
+          const e = ctxMenu && ctxMenu.entry;
+          if (!e || e.kind !== "file" || !isCropImage(e.it)) return null;
+          const it = e.it;
+          return { cropped: !!cropOf(it), onCrop: () => { setCropOnOpenKey(rowKey(it)); openItem(it); }, onRevert: () => saveCrop(it, null) };
         })()}
         onRenameFolder={() => { const e = ctxMenu && ctxMenu.entry; if (e && e.kind === "folder" && e.it) setPromptState({ open: true, id: `folder:${e.it.name}`, value: e.it.name }); }}
         onDeleteFolder={() => { const e = ctxMenu && ctxMenu.entry; if (e && e.kind === "folder" && e.it) setFolderDel({ name: e.it.name, phase: 1 }); }}

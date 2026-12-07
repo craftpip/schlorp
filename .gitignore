@@ -7,6 +7,7 @@ node_modules/
 .mediadims.json
 .mediaorder.json
 .mediacompare.json
+.mediacrop.json
 *.schlorpstack
 .saved-sync-state.json.bak.*
 .env

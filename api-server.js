@@ -101,6 +101,7 @@ const { STACK_EXT, STACK_FILE_RE, adoptLegacyStackFile, isHiddenMetaName } = req
 const { createPosterIndex } = require("./scan-videos/poster-index");
 const { createMediaVault, safeStoredName } = require("./scan-videos/media-vault");
 const { createCompareStore, normRel: normCompareRel } = require("./scan-videos/media-compare");
+const { createCropStore } = require("./scan-videos/media-crop");
 const mediaVault = createMediaVault({ mediaDir, rootDir, isProtected: isPanelProtected });
 let lastPanelActivity = Date.now();
 function vaultStatusFull() {
@@ -1168,6 +1169,8 @@ async function listMediaDir(resolved, flat) {
 const mediadimsFile = path.join(rootDir, ".mediadims.json");
 // Image compare links main → source (ComfyUI-style slider in the viewer).
 const mediaCompare = createCompareStore({ file: path.join(rootDir, ".mediacompare.json") });
+// Non-destructive image crops: only the rectangle is stored, never the pixels.
+const mediaCrop = createCropStore({ file: path.join(rootDir, ".mediacrop.json") });
 let mediadimsChain = Promise.resolve();
 async function withMediadimsFile(fn) {
   let result, error;
@@ -1450,6 +1453,7 @@ async function deleteMediaFileFully(fullPath) {
     });
   } catch {}
   try { await mediaCompare.forget(rel.split(path.sep).join("/")); } catch {}
+  try { await mediaCrop.forget(rel.split(path.sep).join("/")); } catch {}
   // Prune dims cache entry (best-effort)
   try {
     const canonical = rel.split(path.sep).join("/");
@@ -1542,6 +1546,7 @@ app.post("/api/media/rename", async (req, res) => {
     if (exists) return res.status(400).json({ ok: false, error: "a folder with that name already exists" });
     await fs.rename(fullPath, newPath);
     try { await mediaCompare.renamePrefix(rel.split(path.sep).join("/"), rel2.split(path.sep).join("/")); } catch {}
+    try { await mediaCrop.renamePrefix(rel.split(path.sep).join("/"), rel2.split(path.sep).join("/")); } catch {}
     return res.json({ ok: true });
   } catch (error) {
     return res.status(500).json({ ok: false, error: error.message });
@@ -1578,6 +1583,36 @@ app.delete("/api/compare", async (req, res) => {
     return res.status(500).json({ ok: false, error: error.message });
   }
 });
+// Image crops. The original file stays as it is; the UI shows the cropped
+// part. POST sets/replaces the rect (fractions of the image), DELETE reverts.
+app.get("/api/crop", async (_req, res) => {
+  try { return res.json({ ok: true, crops: await mediaCrop.all() }); }
+  catch (error) { return res.status(500).json({ ok: false, error: error.message }); }
+});
+app.post("/api/crop", async (req, res) => {
+  try {
+    const file = normCompareRel(req.body?.file);
+    if (!file) return res.status(400).json({ ok: false, error: "file required" });
+    const st = await fs.stat(path.join(mediaDir, ...file.split("/"))).catch(() => null);
+    if (!st || !st.isFile()) return res.status(404).json({ ok: false, error: `not found: ${file}` });
+    let crop;
+    try { crop = await mediaCrop.set(file, req.body?.rect); }
+    catch (e) { return res.status(400).json({ ok: false, error: e.message }); }
+    return res.json({ ok: true, file, crop });
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: error.message });
+  }
+});
+app.delete("/api/crop", async (req, res) => {
+  try {
+    const file = normCompareRel(req.body?.file || req.query?.file);
+    if (!file) return res.status(400).json({ ok: false, error: "file required" });
+    const removed = await mediaCrop.clear(file);
+    return res.json({ ok: true, removed });
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: error.message });
+  }
+});
 // Folder delete (folder chips): recursively removes a subfolder.
 app.post("/api/media/folder/delete", async (req, res) => {
   try {
@@ -1594,6 +1629,7 @@ app.post("/api/media/folder/delete", async (req, res) => {
     if (!stat.isDirectory()) return res.status(400).json({ ok: false, error: "not a folder" });
     await fs.rm(fullPath, { recursive: true, force: true });
     try { await mediaCompare.forget(rel.split(path.sep).join("/"), { prefix: true }); } catch {}
+    try { await mediaCrop.forget(rel.split(path.sep).join("/"), { prefix: true }); } catch {}
     return res.json({ ok: true });
   } catch (error) {
     return res.status(500).json({ ok: false, error: error.message });
@@ -1629,6 +1665,7 @@ app.post("/api/media/folder", async (req, res) => {
 // Best-effort sidecar cleanup mirrors DELETE /api/media above.
 async function cleanupMoveSidecar(oldRel, newRel) {
   try { await mediaCompare.rename(oldRel, newRel); } catch {}
+  try { await mediaCrop.rename(oldRel, newRel); } catch {}
   // Playlists — rewrite item keys oldRel -> newRel
   try {
     await withPlaylistFile(async () => {
@@ -1872,6 +1909,7 @@ async function purgePlainCachesFor(fullPath, beforeStat) {
 async function renameMediaKeyInPlace(oldRel, newRel) {
   if (!oldRel || !newRel || oldRel === newRel) return;
   try { await mediaCompare.rename(oldRel, newRel); } catch {}
+  try { await mediaCrop.rename(oldRel, newRel); } catch {}
   const oldBase = path.posix.basename(oldRel);
   const newBase = path.posix.basename(newRel);
   const parent = path.posix.dirname(oldRel);
