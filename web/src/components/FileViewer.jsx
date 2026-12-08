@@ -6,6 +6,7 @@ import ConfirmModal from "./ConfirmModal.jsx";
 import AlertModal from "./AlertModal.jsx";
 import CropEditor from "./CropEditor.jsx";
 import { cropKey, croppedUrl } from "../lib/cropImage.js";
+import { setDragOutData } from "../lib/dragOut.js";
 
 const ROT_STORE_KEY = "schlorp_viewer_rotations";
 function readFileRotation(fp) {
@@ -3715,7 +3716,7 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
             </div>
           )}
           {loading ? null : showImage ? (
-            <img key={loadedUrl} ref={imgRef} src={imgSrc} alt={titleEff} onContextMenu={(e) => e.preventDefault()} draggable={false} onLoad={() => setMediaReady(true)} onError={isGif ? () => setGifAsVideo(true) : () => setMediaReady(true)} style={{ width: mediaW, height: mediaH, objectFit: "contain", background: "#000", borderRadius: 0, opacity: mediaReady ? 1 : 0, transition: (!tracking && (zoom===1 || zoomGlide)) ? "opacity .45s ease, transform 0.15s" : "opacity .45s ease", transform: tracking ? trackViewRef.current.transform : `translate(${pan.x}px, ${pan.y}px) rotate(${rotate}deg) scale(${zoom})`, transformOrigin: origin, WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }} />
+            <img key={loadedUrl} ref={imgRef} src={imgSrc} alt={titleEff} onContextMenu={(e) => e.preventDefault()} draggable={zoom === 1 && !tracking} onDragStart={(e) => setDragOutData(e.dataTransfer, { url: effSrc, name: name || effFilePath.split("/").pop() || effTitle })} onLoad={() => setMediaReady(true)} onError={isGif ? () => setGifAsVideo(true) : () => setMediaReady(true)} style={{ width: mediaW, height: mediaH, objectFit: "contain", background: "#000", borderRadius: 0, opacity: mediaReady ? 1 : 0, transition: (!tracking && (zoom===1 || zoomGlide)) ? "opacity .45s ease, transform 0.15s" : "opacity .45s ease", transform: tracking ? trackViewRef.current.transform : `translate(${pan.x}px, ${pan.y}px) rotate(${rotate}deg) scale(${zoom})`, transformOrigin: origin, WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }} />
           ) : gifAsVideoEff ? (
             <video
               key={loadedUrl}

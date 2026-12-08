@@ -17,6 +17,7 @@ import { roaming as wasdRoaming, leave as wasdLeave, covered as wasdCovered, ent
 
 import { dateTimelineGroups } from "../lib/timelineGroups.js";
 import { cropCoverStyle } from "../lib/cropImage.js";
+import { setDragOutData } from "../lib/dragOut.js";
 
 const ROT_STORE_KEY = "schlorp_viewer_rotations";
 function readMediaRotation(fp) {
@@ -168,9 +169,24 @@ export default function Media() {
   const dragKeysRef = useRef(null); // pile drag: whole member block moves as one
   // Shift+drag file1 onto file2 = compare file2 against file1 in the viewer.
   // The dragged key and whether Shift was down at drag start (some platforms
-  // drop modifier state on dragover) live here; compareDropKey lights the target.
+  // drop modifier state on dragover) live here; data-compare-over lights the target (see compareOverElRef).
   const compareDragRef = useRef({ key: null, shift: false });
-  const [compareDropKey, setCompareDropKey] = useState(null);
+  // Compare-drag visuals live in the DOM, not React state: a state change
+  // re-renders the whole page (every tile) — at drag start and each time the
+  // pointer crosses a tile — which made dragging lag. `data-compare-over` on
+  // the target tile/row lights it (styles.css), `compare-dragging` on <body>
+  // shows the "Compare" spots, `data-compare-src` hides the dragged file's own.
+  const compareOverElRef = useRef(null);
+  const setCompareOver = (el, label) => {
+    const prev = compareOverElRef.current;
+    if (prev === el) return;
+    if (prev) { prev.removeAttribute("data-compare-over"); prev.style.removeProperty("--compare-label"); }
+    compareOverElRef.current = el || null;
+    if (el) {
+      el.setAttribute("data-compare-over", "1");
+      el.style.setProperty("--compare-label", JSON.stringify(`Compare with ${label || "dragged file"}`));
+    }
+  };
   const customOrderMap = useMemo(() => {
     const m = new Map();
     for (let i = 0; i < customOrder.length; i++) {
@@ -1981,37 +1997,51 @@ const collapseSpreadUnlessMember = (fid) => {
     };
     return {
       onDragOver: (e) => {
-        if (!active(e)) { if (compareDropKey === k) setCompareDropKey(null); return; }
+        if (!active(e)) { if (compareOverElRef.current === e.currentTarget) setCompareOver(null); return; }
         e.preventDefault(); e.stopPropagation();
         // Must be an effect the drag source allows: tiles/rows set
         // effectAllowed "move" (or leave it open), and a dropEffect outside
         // it makes the browser cancel the drop before onDrop fires.
         e.dataTransfer.dropEffect = "move";
         if (dropInfo) setDropInfo(null);
-        if (compareDropKey !== k) setCompareDropKey(k);
+        if (compareOverElRef.current !== e.currentTarget) setCompareOver(e.currentTarget, compareSourceLabel());
       },
-      onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget) && compareDropKey === k) setCompareDropKey(null); },
+      onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget) && compareOverElRef.current === e.currentTarget) setCompareOver(null); },
       onDrop: (e) => {
         if (!active(e)) return;
         e.preventDefault(); e.stopPropagation();
         const src = compareDragRef.current.key;
-        compareDragRef.current = { key: null, shift: false };
-        setCompareDragging(null);
+        endCompareDrag();
         dragKeyRef.current = null; dragKeysRef.current = null;
-        setCompareDropKey(null); setDropInfo(null);
+        setDropInfo(null);
         bindCompare(src, it);
       },
     };
   };
-  // Source key while a photo is being dragged → photos show a Compare spot.
-  const [compareDragging, setCompareDragging] = useState(null);
+  const compareSourceLabel = () => {
+    const sk = compareDragRef.current.key;
+    const sit = sk && itemsRef.current.find((x) => !x.dir && rowKey(x) === sk);
+    return sit ? displayName(sit) : "dragged file";
+  };
+  const compareSrcElRef = useRef(null);
+  // While a photo is being dragged, the other photos show a Compare spot.
   const startCompareDrag = (e, k) => {
     compareDragRef.current = { key: k, shift: !!e.shiftKey };
     const it = itemsRef.current.find((x) => !x.dir && rowKey(x) === k);
+    const el = e.currentTarget;
     // Deferred: changing the DOM inside dragstart can abort the drag.
-    if (isCompareImage(it)) setTimeout(() => { if (compareDragRef.current.key === k) setCompareDragging(k); }, 0);
+    if (isCompareImage(it)) setTimeout(() => {
+      if (compareDragRef.current.key !== k) return;
+      if (el) { el.setAttribute("data-compare-src", "1"); compareSrcElRef.current = el; }
+      document.body.classList.add("compare-dragging");
+    }, 0);
   };
-  const endCompareDrag = () => { compareDragRef.current = { key: null, shift: false }; setCompareDropKey(null); setCompareDragging(null); };
+  const endCompareDrag = () => {
+    compareDragRef.current = { key: null, shift: false };
+    setCompareOver(null);
+    document.body.classList.remove("compare-dragging");
+    if (compareSrcElRef.current) { compareSrcElRef.current.removeAttribute("data-compare-src"); compareSrcElRef.current = null; }
+  };
   // Pressing / releasing Shift after a native drag has started: catch it on
   // every channel the browser may use (key events, or the modifier flags of
   // the drag/dragover events, which keep firing while the mouse is still).
@@ -2047,16 +2077,20 @@ const collapseSpreadUnlessMember = (fid) => {
     shiftDragRef.current = { key: k, x: e.clientX, y: e.clientY, active: false };
   };
   useEffect(() => {
-    const fileKeyAt = (x, y) => {
+    const fileElAt = (x, y) => {
       const el = document.elementFromPoint(x, y);
-      const hit = el && el.closest && el.closest('[data-testid="media-tile-file"], [data-testid="media-row"].mrow-file');
+      return (el && el.closest && el.closest('[data-testid="media-tile-file"], [data-testid="media-row"].mrow-file')) || null;
+    };
+    const fileKeyAt = (x, y) => {
+      const hit = fileElAt(x, y);
       return hit ? hit.getAttribute("data-filename") : null;
     };
     let ghost = null;
+    const it0Label = (key) => { const x = itemsRef.current.find((y) => !y.dir && rowKey(y) === key); return x ? displayName(x) : "dragged file"; };
     const clear = () => {
       shiftDragRef.current = null;
       compareDragRef.current = { key: null, shift: false };
-      setCompareDropKey(null);
+      setCompareOver(null);
       if (ghost) { ghost.remove(); ghost = null; }
       document.body.style.cursor = "";
     };
@@ -2078,8 +2112,9 @@ const collapseSpreadUnlessMember = (fid) => {
       }
       e.preventDefault();
       if (ghost) { ghost.style.left = `${e.clientX + 14}px`; ghost.style.top = `${e.clientY + 14}px`; }
-      const k = fileKeyAt(e.clientX, e.clientY);
-      setCompareDropKey(k && k !== d.key ? k : null);
+      const hit = fileElAt(e.clientX, e.clientY);
+      const k = hit ? hit.getAttribute("data-filename") : null;
+      setCompareOver(k && k !== d.key ? hit : null, it0Label(d.key));
     };
     const onUp = (e) => {
       const d = shiftDragRef.current;
@@ -2514,12 +2549,16 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         onDoubleClick={() => openItem(it)}
         onContextMenu={(e) => { if (e.ctrlKey) { e.preventDefault(); toggleSelection({ kind: "file", it, key: rk }); return; } if (!isDir && (gridMulti || (it && it._isPlaylistItem))) { e.preventDefault(); openContextMenu(e, { kind: "file", it, key: rk }); } }}
         title={dragEnabled ? `${displayName(it)} — drag to reorder` : `${displayName(it)} — click to select, double-click to open`}
-        draggable={isCoarse ? false : (dragEnabled || (gridMulti && !isDir))}
+        draggable={isCoarse ? false : !isDir}
         {...(!isDir ? compareDropProps(it) : {})}
         onPointerDown={!isDir ? (e) => compareShiftDown(e, rk) : undefined}
         onDragStart={(e) => {
           if (isCoarse) return;
-          if (!(dragEnabled || (gridMulti && !isDir))) return;
+          if (!(dragEnabled || (gridMulti && !isDir))) {
+            // Playlist view: no in-page drops, only drag-out to the desktop/other apps.
+            if (!isDir) setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });
+            return;
+          }
           startCompareDrag(e, rk);
           // Dragging an unselected file carries just that file — never a
           // stale multi-selection (dragstart suppresses the click that
@@ -2550,6 +2589,8 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           }
           // Stack drag: carry the dragged file(s) so pile drop targets add them
           try { e.dataTransfer.setData("application/x-schlorp-stack", JSON.stringify(carry)); } catch {}
+          // Drop outside the window (desktop, another app's file input) saves the file.
+          setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });
         }}
         onDragEnd={() => { endCompareDrag(); dragKeyRef.current = null; dragKeysRef.current = null; if (dropInfo) setDropInfo(null); }}
         style={{ position: "relative", flex: isDir ? "0 0 auto" : "0 0 auto", width: w, height: h, overflow: (menuOpen || isDropTarget) ? "visible" : "hidden", zIndex: menuOpen ? 60 : "auto", borderRadius: highlight || stackColor ? 10 : 0, background: isDir ? "var(--surface-2)" : "var(--surface-2)", outline: highlight ? "4px solid #fff" : (stackColor ? `3px solid ${stackColor}` : "none"), cursor: dragEnabled ? "grab" : "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, contentVisibility: menuOpen ? "visible" : "auto", containIntrinsicSize: `${w}px ${h}px`, animation: anim || undefined, userSelect: "none", WebkitUserSelect: "none", touchAction: "manipulation" }}
@@ -2619,14 +2660,10 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
             <i className="bi bi-crop" style={{ fontSize: 11 }} />
           </span>
         )}
-        {compareDragging && compareDragging !== rk && isCompareImage(it) && (
-          <span data-testid="media-compare-zone" data-compare-zone="1" style={{ position: "absolute", left: "50%", bottom: 10, transform: "translateX(-50%)", zIndex: 7, padding: "8px 14px", borderRadius: 999, background: compareDropKey === rk ? "rgba(99,102,241,.95)" : "rgba(17,24,39,.8)", border: "2px dashed #a5b4fc", color: "#fff", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>
+        {/* Shown only during a photo drag (CSS: body.compare-dragging), lit by data-compare-over. */}
+        {isCompareImage(it) && (
+          <span data-testid="media-compare-zone" data-compare-zone="1" className="media-compare-zone media-compare-zone-tile">
             <i className="bi bi-layout-split" /> Compare
-          </span>
-        )}
-        {compareDropKey === rk && (
-          <span data-testid="media-compare-drop" style={{ position: "absolute", inset: 0, zIndex: 6, display: "grid", placeItems: "center", background: "rgba(99,102,241,.35)", outline: "3px dashed #a5b4fc", outlineOffset: -3, color: "#fff", fontSize: 12, fontWeight: 600, textAlign: "center", padding: 8, pointerEvents: "none" }}>
-            <span><i className="bi bi-layout-split" /> Compare with<br />{(() => { const sk = compareDragRef.current.key; const sit = sk && items.find((x) => rowKey(x) === sk); return sit ? displayName(sit) : "dragged file"; })()}</span>
           </span>
         )}
         {isDropTarget && (
@@ -5086,19 +5123,21 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
                     const isSel = selKey === ky || selKeys.has(ky);
                     const isBookmarked = pk ? bookmarkedKeys.has(pk) : false;
                     return (
-                      <div key={isFlat ? it.rel || it.name : it.name} id={`media-file-${sanitizeKey(ky)}`} data-testid="media-row" data-filename={ky} data-selected={isSel} className={it.dir ? "mrow mrow-dir" : "mrow mrow-file"} style={{ display: "grid", gridTemplateColumns: "subgrid", gridColumn: "1 / -1", gap: "0 10px", alignItems: "center", padding: "10px 14px", borderBottom: "1px solid var(--border)", background: compareDropKey === ky ? "rgba(99,102,241,0.32)" : it.dir && folderDrop && folderDrop.key === `dir:${ky}` ? "rgba(99,102,241,0.22)" : isSel ? "rgba(99,102,241,0.14)" : it.dir ? "var(--surface-2)" : "var(--surface)", cursor: "pointer", userSelect: "none", WebkitUserSelect: "none", ...(it.dir ? dropRing(`dir:${ky}`) : null) }}
+                      <div key={isFlat ? it.rel || it.name : it.name} id={`media-file-${sanitizeKey(ky)}`} data-testid="media-row" data-filename={ky} data-selected={isSel} className={it.dir ? "mrow mrow-dir" : "mrow mrow-file"} style={{ display: "grid", gridTemplateColumns: "subgrid", gridColumn: "1 / -1", gap: "0 10px", alignItems: "center", padding: "10px 14px", borderBottom: "1px solid var(--border)", background: it.dir && folderDrop && folderDrop.key === `dir:${ky}` ? "rgba(99,102,241,0.22)" : isSel ? "rgba(99,102,241,0.14)" : it.dir ? "var(--surface-2)" : "var(--surface)", cursor: "pointer", userSelect: "none", WebkitUserSelect: "none", ...(it.dir ? dropRing(`dir:${ky}`) : null) }}
                         {...(it.dir ? folderDropProps(`dir:${ky}`, folderPathOf(it), displayName(it)) : {})}
-                        draggable={!it.dir && !isCoarsePointer() && !inPlaylistView}
+                        draggable={!it.dir && !isCoarsePointer()}
                         {...(!it.dir ? compareDropProps(it) : {})}
                         onPointerDown={it.dir ? undefined : (e) => compareShiftDown(e, ky)}
                         onDragEnd={it.dir ? undefined : endCompareDrag}
                         onDragStart={it.dir ? undefined : (e) => {
+                          if (inPlaylistView) { setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name }); return; }
                           startCompareDrag(e, ky);
                           // Drag a file (or the selection it belongs to) onto a folder to move it.
                           let carry = [...selectedKeysForStack];
                           if (!carry.includes(ky)) { carry = [ky]; setSelKeys(new Set([ky])); setAnchorKey(ky); setSelectedKey(ky); }
                           e.dataTransfer.effectAllowed = "move";
                           try { e.dataTransfer.setData("application/x-schlorp-stack", JSON.stringify(carry)); } catch {}
+                          setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });
                         }} onClick={(e) => { if (e.ctrlKey || e.metaKey) toggleSelection({ kind: "file", it, key: ky }); else tapItem(it); }} onContextMenu={(e) => { if (e.ctrlKey) { e.preventDefault(); toggleSelection({ kind: "file", it, key: ky }); } else { openContextMenu(e, { kind: it.dir ? "folder" : "file", it, key: ky }); } }} onDoubleClick={() => openItem(it)} title="Click to select, double-click to open">
                         {!it.dir && (
                           <div style={{ position: "relative", display: "grid", placeItems: "center" }} onMouseEnter={() => { if (isCoarsePointer()) return; if (playlistMenuCloseTimer.current) clearTimeout(playlistMenuCloseTimer.current); setOpenMenuKey(ky); }} onMouseLeave={() => { if (playlistMenuCloseTimer.current) clearTimeout(playlistMenuCloseTimer.current); playlistMenuCloseTimer.current = setTimeout(() => setOpenMenuKey((cur) => cur === ky ? null : cur), 120); }}>
@@ -5113,8 +5152,8 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
                           ) : (
                             <button data-testid="media-row-open-file" onClick={(e) => { e.stopPropagation(); tapItem(it); }} onDoubleClick={(e) => { e.stopPropagation(); openItem(it); }} title={`${displayName(it)} — click to select, double-click to open`} style={{ background: "none", border: 0, color: "var(--text)", fontWeight: 500, textAlign: "left", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: 0, minWidth: 0, maxWidth: "100%", userSelect: "none", WebkitUserSelect: "none" }}>{displayName(it)}</button>
                           )}
-                          {compareDragging && compareDragging !== ky && isCompareImage(it) && (
-                            <span data-testid="media-compare-zone" data-compare-zone="1" style={{ marginLeft: "auto", flex: "0 0 auto", padding: "2px 10px", borderRadius: 999, background: compareDropKey === ky ? "rgba(99,102,241,.95)" : "rgba(99,102,241,.18)", border: "1px dashed #818cf8", color: compareDropKey === ky ? "#fff" : "#818cf8", fontSize: 11, fontWeight: 600, whiteSpace: "nowrap" }}><i className="bi bi-layout-split" /> Compare</span>
+                          {isCompareImage(it) && (
+                            <span data-testid="media-compare-zone" data-compare-zone="1" className="media-compare-zone media-compare-zone-row"><i className="bi bi-layout-split" /> Compare</span>
                           )}
                           {!it.dir && it.compareWith && <i data-testid="media-row-compare" className="bi bi-layout-split" title={`Compares with ${String(it.compareWith).split("/").pop()} — right-click to unbind`} style={{ color: "#818cf8", fontSize: 12, flex: "0 0 auto" }} />}
                         </div>
