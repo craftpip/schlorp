@@ -6,7 +6,7 @@ import ConfirmModal from "./ConfirmModal.jsx";
 import AlertModal from "./AlertModal.jsx";
 import CropEditor from "./CropEditor.jsx";
 import { cropKey, croppedUrl } from "../lib/cropImage.js";
-import { setDragOutData, prefetchDragLink, isDragOutImage } from "../lib/dragOut.js";
+import { setDragOutData, prefetchDragLink, isDragOutImage, applyDragPicture, DRAG_LAYER_STYLE } from "../lib/dragOut.js";
 
 const ROT_STORE_KEY = "schlorp_viewer_rotations";
 function readFileRotation(fp) {
@@ -3717,8 +3717,17 @@ export default function FileViewer({ src, title, name, filePath, url, file, view
               )}
             </div>
           )}
+          {!loading && showImage && zoom === 1 && !tracking && isDragOutImage(dragOutName) && !(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) && (
+            // Drag the photo out of the window (desktop, other apps). An empty
+            // layer is the drag source: Chrome would otherwise decode the
+            // full-size image on the main thread to paint the drag picture.
+            <div data-testid="viewer-drag-layer" draggable="true" aria-hidden="true" onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={() => prefetchDragLink(effSrc, dragOutName)}
+              onDragStart={(e) => { applyDragPicture(e, { label: dragOutName }); setDragOutData(e.dataTransfer, { url: effSrc, name: dragOutName }); }}
+              style={DRAG_LAYER_STYLE} />
+          )}
           {loading ? null : showImage ? (
-            <img key={loadedUrl} ref={imgRef} src={imgSrc} alt={titleEff} onContextMenu={(e) => e.preventDefault()} draggable={zoom === 1 && !tracking && isDragOutImage(dragOutName)} onPointerDown={() => prefetchDragLink(effSrc, dragOutName)} onDragStart={(e) => setDragOutData(e.dataTransfer, { url: effSrc, name: dragOutName })} onLoad={() => setMediaReady(true)} onError={isGif ? () => setGifAsVideo(true) : () => setMediaReady(true)} style={{ width: mediaW, height: mediaH, objectFit: "contain", background: "#000", borderRadius: 0, opacity: mediaReady ? 1 : 0, transition: (!tracking && (zoom===1 || zoomGlide)) ? "opacity .45s ease, transform 0.15s" : "opacity .45s ease", transform: tracking ? trackViewRef.current.transform : `translate(${pan.x}px, ${pan.y}px) rotate(${rotate}deg) scale(${zoom})`, transformOrigin: origin, WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }} />
+            <img key={loadedUrl} ref={imgRef} src={imgSrc} alt={titleEff} onContextMenu={(e) => e.preventDefault()} draggable={false} onLoad={() => setMediaReady(true)} onError={isGif ? () => setGifAsVideo(true) : () => setMediaReady(true)} style={{ width: mediaW, height: mediaH, objectFit: "contain", background: "#000", borderRadius: 0, opacity: mediaReady ? 1 : 0, transition: (!tracking && (zoom===1 || zoomGlide)) ? "opacity .45s ease, transform 0.15s" : "opacity .45s ease", transform: tracking ? trackViewRef.current.transform : `translate(${pan.x}px, ${pan.y}px) rotate(${rotate}deg) scale(${zoom})`, transformOrigin: origin, WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }} />
           ) : gifAsVideoEff ? (
             <video
               key={loadedUrl}

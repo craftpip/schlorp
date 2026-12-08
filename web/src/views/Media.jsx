@@ -17,7 +17,7 @@ import { roaming as wasdRoaming, leave as wasdLeave, covered as wasdCovered, ent
 
 import { dateTimelineGroups } from "../lib/timelineGroups.js";
 import { cropCoverStyle } from "../lib/cropImage.js";
-import { setDragOutData, prefetchDragLink, isDragOutImage } from "../lib/dragOut.js";
+import { setDragOutData, prefetchDragLink, isDragOutImage, applyDragPicture, DRAG_LAYER_STYLE } from "../lib/dragOut.js";
 
 const ROT_STORE_KEY = "schlorp_viewer_rotations";
 // Parsed once per change of the stored string: this runs for every tile on
@@ -172,6 +172,8 @@ export default function Media() {
   const [dropInfo, setDropInfo] = useState(null);
   const dragKeyRef = useRef(null);
   const dragKeysRef = useRef(null); // pile drag: whole member block moves as one
+  const dragOverPosRef = useRef(null); // last grid dragover point (rAF-throttled drop line)
+  const dragOverRafRef = useRef(0);
   // Shift+drag file1 onto file2 = compare file2 against file1 in the viewer.
   // The dragged key and whether Shift was down at drag start (some platforms
   // drop modifier state on dragover) live here; data-compare-over lights the target (see compareOverElRef).
@@ -2540,6 +2542,9 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
     // Images can be dragged out of the window (desktop, other apps): the <img>
     // itself is the drag source so the browser carries the loaded picture.
     const dragOutImg = !isDir && !isCoarse && isDragOutImage(it.displayName || it.name);
+    // Drags start from an empty layer on top (drag-layer), never from the
+    // tile itself: Chrome would decode the full-size photo to paint it.
+    const tileDraggable = !isCoarse && (dragEnabled || (gridMulti && !isDir) || dragOutImg);
     const isDropTarget = dropInfo && dropInfo.key === rk;
     const dropAlign = isDropTarget ? dropInfo.align : null;
     return (
@@ -2554,18 +2559,16 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         onDoubleClick={() => openItem(it)}
         onContextMenu={(e) => { if (e.ctrlKey) { e.preventDefault(); toggleSelection({ kind: "file", it, key: rk }); return; } if (!isDir && (gridMulti || (it && it._isPlaylistItem))) { e.preventDefault(); openContextMenu(e, { kind: "file", it, key: rk }); } }}
         title={dragEnabled ? `${displayName(it)} — drag to reorder` : `${displayName(it)} — click to select, double-click to open`}
-        draggable={isCoarse ? false : (dragEnabled || (gridMulti && !isDir) || dragOutImg)}
+        draggable={false}
         {...(!isDir ? compareDropProps(it) : {})}
         onPointerDown={!isDir ? (e) => { compareShiftDown(e, rk); if (dragOutImg) prefetchDragLink(mediaUrlOf(it), it.displayName || it.name); } : undefined}
         onDragStart={(e) => {
           if (isCoarse) return;
-          // The <img> is the native drag source (for drag-out); keep the
-          // drag picture the whole tile, as before.
-          if (e.target !== e.currentTarget) {
-            try { const r = e.currentTarget.getBoundingClientRect(); e.dataTransfer.setDragImage(e.currentTarget, e.clientX - r.left, e.clientY - r.top); } catch {}
-          }
+          // Small label as the drag picture (see applyDragPicture).
+          const pic = { label: displayName(it) };
           if (!(dragEnabled || (gridMulti && !isDir))) {
             // Playlist view: no in-page drops, only image drag-out to the desktop/other apps.
+            applyDragPicture(e, pic);
             if (dragOutImg) setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });
             return;
           }
@@ -2602,6 +2605,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           }
           // Stack drag: carry the dragged file(s) so pile drop targets add them
           try { e.dataTransfer.setData("application/x-schlorp-stack", JSON.stringify(carry)); } catch {}
+          applyDragPicture(e, { ...pic, count: dragEnabled && dragKeysRef.current ? dragKeysRef.current.length : carry.length });
           // Images: dropping outside the window (desktop, another app) saves the file.
           if (dragOutImg) setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });
         }}
@@ -2619,10 +2623,10 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
               <video src={src} autoPlay muted loop playsInline preload="metadata" onLoadedData={markVideoLoaded} onError={markErr} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#000", borderRadius: highlight || stackColor ? 10 : 0, opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...tileRotStyle }} />
             ) : tileCrop ? (
               <span data-testid="media-tile-cropped" style={{ position: "absolute", left: "50%", top: "50%", width: cropBoxW, height: cropBoxH, overflow: "hidden", display: "block", transform: `translate(-50%,-50%) rotate(${tileRot}deg)` }}>
-                <img src={src} alt="" loading="lazy" decoding="async" draggable={dragOutImg} onLoad={markLoaded} onError={markErr} style={{ display: "block", background: "#000", opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...cropCoverStyle(tileCrop, tileCropRatio, cropBoxW, cropBoxH) }} />
+                <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={markLoaded} onError={markErr} style={{ display: "block", background: "#000", opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...cropCoverStyle(tileCrop, tileCropRatio, cropBoxW, cropBoxH) }} />
               </span>
             ) : (
-              <img src={src} alt="" loading="lazy" decoding="async" draggable={dragOutImg} onLoad={markLoaded} onError={markErr} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#000", borderRadius: highlight || stackColor ? 10 : 0, opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...tileRotStyle }} />
+              <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={markLoaded} onError={markErr} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#000", borderRadius: highlight || stackColor ? 10 : 0, opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...tileRotStyle }} />
             )}
           </span>
         ) : isDir ? (
@@ -2668,6 +2672,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
             <i className="bi bi-layout-split" style={{ fontSize: 11 }} />
           </span>
         )}
+        {tileDraggable && <span data-testid="media-drag-layer" draggable="true" aria-hidden="true" style={DRAG_LAYER_STYLE} />}
         {tileCrop && (
           <span data-testid="media-tile-crop" title="Cropped — the original is kept (right-click to change or revert)" style={{ position: "absolute", bottom: 22, right: 6, zIndex: 3, width: 22, height: 22, borderRadius: 999, display: "grid", placeItems: "center", background: "rgba(0,0,0,.55)", color: "#fff", pointerEvents: "none" }}>
             <i className="bi bi-crop" style={{ fontSize: 11 }} />
@@ -4011,11 +4016,12 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
             setSelKeys(new Set([rowKey(members[0])]));
           }
         }}
-        draggable={isCoarsePointer() ? false : !inPlaylistView}
+        draggable={false}
         onDragStart={(e) => {
           if (isCoarsePointer()) return;
           const mem = pileMemberKeys(stackId);
           if (!mem.length) return;
+          applyDragPicture(e, { count: mem.length, label: stackName || "stack" });
           // Folder drop targets move the whole pile (its stack travels along).
           // Own type, so dropping a pile on another pile never merges them.
           try { e.dataTransfer.setData("application/x-schlorp-move", JSON.stringify(mem)); } catch {}
@@ -4078,6 +4084,8 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
             {renderTile(m, i, memberW, GRID_TARGET_H)}
           </div>
         ))}
+        {/* Drag source (see DRAG_LAYER_STYLE): above the members, so Chrome never paints their photos for a drag. */}
+        {!isCoarsePointer() && !inPlaylistView && <span data-testid="media-drag-layer" draggable="true" aria-hidden="true" style={{ ...DRAG_LAYER_STYLE, zIndex: members.length + 1 }} />}
       </div>
     );
   };
@@ -5149,10 +5157,19 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
                       if (sort !== "custom" || inPlaylistView || filtersActive || (!dragKeyRef.current && !dragKeysRef.current)) return;
                       e.preventDefault();
                       e.dataTransfer.dropEffect = "move";
-                      const skip = dragKeysRef.current && dragKeysRef.current.length ? new Set(dragKeysRef.current) : dragKeyRef.current;
-                      const info = nearestDropInfo(e.currentTarget, e.clientX, e.clientY, skip);
-                      if (sameDropInfo(dropInfo, info)) return;
-                      setDropInfo(info);
+                      // The drop line is worked out at most once per frame:
+                      // measuring every tile on each dragover event made
+                      // dragging heavy. onDrop computes its own position.
+                      dragOverPosRef.current = { box: e.currentTarget, x: e.clientX, y: e.clientY };
+                      if (dragOverRafRef.current) return;
+                      dragOverRafRef.current = requestAnimationFrame(() => {
+                        dragOverRafRef.current = 0;
+                        const p = dragOverPosRef.current;
+                        if (!p || !p.box.isConnected || (!dragKeyRef.current && !dragKeysRef.current)) return;
+                        const skip = dragKeysRef.current && dragKeysRef.current.length ? new Set(dragKeysRef.current) : dragKeyRef.current;
+                        const info = nearestDropInfo(p.box, p.x, p.y, skip);
+                        setDropInfo((cur) => (sameDropInfo(cur, info) ? cur : info));
+                      });
                     }}
                     onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget) && dropInfo) setDropInfo(null); }}
                     onDrop={(e) => {

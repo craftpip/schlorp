@@ -101,3 +101,26 @@ export function setDragOutData(dataTransfer, { url, name }) {
   } catch {}
   return true;
 }
+
+// ---- Lightweight drag picture ----
+// Chrome paints the drag source on the main thread before dragstart, and a
+// tile showing a full-size photo means decoding the whole JPEG synchronously
+// (100 ms – 1 s+ per pickup). So tiles/piles/the viewer start drags from an
+// empty transparent layer on top (see DRAG_LAYER_STYLE), and the picture under
+// the pointer is this small label: the file name, or a count for several.
+export const DRAG_LAYER_STYLE = { position: "absolute", inset: 0, zIndex: 2, background: "transparent" };
+
+let picEl = null;
+export function applyDragPicture(e, { count = 1, label = "" } = {}) {
+  const dt = e && e.dataTransfer;
+  if (!dt || typeof dt.setDragImage !== "function") return;
+  if (picEl) { picEl.remove(); picEl = null; }
+  const node = document.createElement("div");
+  node.textContent = count > 1 ? `${count} files` : (label || "file");
+  Object.assign(node.style, { position: "fixed", left: "-10000px", top: "0", maxWidth: "240px", padding: "6px 12px", borderRadius: "999px", background: "rgba(99,102,241,.95)", color: "#fff", font: "600 12px system-ui, sans-serif", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", boxShadow: "0 4px 14px rgba(0,0,0,.35)", pointerEvents: "none" });
+  document.body.appendChild(node);
+  picEl = node;
+  try { dt.setDragImage(node, -12, -12); } catch {}
+  // Chrome snapshots it synchronously; remove once the drag has started.
+  setTimeout(() => { if (picEl === node) { node.remove(); picEl = null; } }, 0);
+}
