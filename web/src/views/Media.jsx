@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useMemo, useLayoutEffect } from "react";
+import { useEffect, useState, useRef, useMemo, useLayoutEffect, startTransition } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import FileViewer from "../components/FileViewer";
@@ -2029,6 +2029,13 @@ const collapseSpreadUnlessMember = (fid) => {
     const sit = sk && itemsRef.current.find((x) => !x.dir && rowKey(x) === sk);
     return sit ? displayName(sit) : "dragged file";
   };
+  // File picked up by a drag: its ?s= selection is written on dragend.
+  const pendingDragSelRef = useRef(null);
+  const flushDragSel = () => {
+    const k = pendingDragSelRef.current;
+    pendingDragSelRef.current = null;
+    if (k) startTransition(() => setSelectedKey(k));
+  };
   // Compare is Shift-only: a plain drag changes nothing on the tiles.
   const startCompareDrag = (e, k) => {
     compareDragRef.current = { key: k, shift: !!e.shiftKey };
@@ -2569,9 +2576,12 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           let carry = [...selectedKeysForStack];
           if (!carry.includes(rk)) {
             carry = [rk];
-            setSelKeys(new Set([rk]));
-            setAnchorKey(rk);
-            setSelectedKey(rk);
+            // Low priority: re-rendering the grid inside dragstart made
+            // picking a tile up stutter; the highlight follows a moment later.
+            // The URL (?s=) waits for dragend: changing it mid-drag makes
+            // Chrome cancel the drag.
+            startTransition(() => { setSelKeys(new Set([rk])); setAnchorKey(rk); });
+            pendingDragSelRef.current = rk;
           }
           if (dragEnabled) {
             // Multi-drag: dragging a selected file carries the whole
@@ -2595,7 +2605,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           // Images: dropping outside the window (desktop, another app) saves the file.
           if (dragOutImg) setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });
         }}
-        onDragEnd={() => { endCompareDrag(); dragKeyRef.current = null; dragKeysRef.current = null; if (dropInfo) setDropInfo(null); }}
+        onDragEnd={() => { endCompareDrag(); flushDragSel(); dragKeyRef.current = null; dragKeysRef.current = null; if (dropInfo) setDropInfo(null); }}
         style={{ position: "relative", flex: isDir ? "0 0 auto" : "0 0 auto", width: w, height: h, overflow: (menuOpen || isDropTarget) ? "visible" : "hidden", zIndex: menuOpen ? 60 : "auto", borderRadius: highlight || stackColor ? 10 : 0, background: isDir ? "var(--surface-2)" : "var(--surface-2)", outline: highlight ? "4px solid #fff" : (stackColor ? `3px solid ${stackColor}` : "none"), cursor: dragEnabled ? "grab" : "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, contentVisibility: menuOpen ? "visible" : "auto", containIntrinsicSize: `${w}px ${h}px`, animation: anim || undefined, userSelect: "none", WebkitUserSelect: "none", touchAction: "manipulation" }}
       >
         {src ? (
@@ -3595,6 +3605,161 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spreadStackId, closingSpreadId, gridVisible]);
+  // Right-click drag (grid, mouse): draw a box; every file / pile it touches
+  // is selected on release (Ctrl or Shift held at the press adds to the
+  // selection). While dragging, the preview is DOM-only (data-rsel + CSS) so
+  // the grid never re-renders per move; React state changes once, on release.
+  // A plain right-click still opens the menu: on Linux the contextmenu event
+  // arrives at the press, so it is held back and replayed on release when
+  // the mouse didn't move; a real drag swallows it (on every platform).
+  const rselLiveRef = useRef({});
+  rselLiveRef.current = { enabled: isGrid && !inPlaylistView, gridVisible, selKeys, selKey };
+  const rselCommitRef = useRef(null);
+  rselCommitRef.current = (keys, additive) => {
+    if (!keys.length) return;
+    setSelKeys((prev) => {
+      const next = additive ? new Set(prev.size ? prev : (selKey ? [selKey] : [])) : new Set();
+      for (const k of keys) next.add(k);
+      return next;
+    });
+    setAnchorKey(keys[0]);
+    setSelectedKey(keys[0]);
+  };
+  useEffect(() => {
+    const CELL_SEL = '[data-testid="media-tile-file"], [data-testid="media-tile-pile"]';
+    const THRESH = 6;
+    let st = null;
+    let suppressCtxUntil = 0;
+    let replaying = false;
+    let box = null;
+    let raf = 0;
+    const cellKeysOf = (el) => {
+      const k = el.getAttribute("data-filename");
+      if (!k) return [];
+      if (el.getAttribute("data-testid") === "media-tile-pile") {
+        const ve = (rselLiveRef.current.gridVisible || []).find((v) => v.kind === "pile" && v.stackId === k);
+        return ve ? ve.members.map((m) => rowKey(m)) : [];
+      }
+      return [k];
+    };
+    const clearMarks = () => { for (const el of document.querySelectorAll("[data-rsel]")) el.removeAttribute("data-rsel"); };
+    const update = () => {
+      raf = 0;
+      if (!st || !st.active) return;
+      const cx = st.cx, cy = st.cy;
+      // Auto-scroll near the window's top / bottom edge.
+      const EDGE = 48;
+      const dy = cy < EDGE ? -Math.ceil((EDGE - cy) / 3) : cy > window.innerHeight - EDGE ? Math.ceil((cy - (window.innerHeight - EDGE)) / 3) : 0;
+      if (dy) window.scrollBy(0, dy);
+      const px = cx + window.scrollX, py = cy + window.scrollY;
+      const l = Math.min(st.px0, px), r = Math.max(st.px0, px), t = Math.min(st.py0, py), b = Math.max(st.py0, py);
+      Object.assign(box.style, { left: `${l - window.scrollX}px`, top: `${t - window.scrollY}px`, width: `${r - l}px`, height: `${b - t}px` });
+      // Remember every cell's page rect seen during this drag: virtualised
+      // tiles leave the DOM when scrolled away but must stay selectable.
+      for (const el of document.querySelectorAll(CELL_SEL)) {
+        if (!st.root.contains(el)) continue;
+        const rc = el.getBoundingClientRect();
+        const k = (el.getAttribute("data-testid") === "media-tile-pile" ? "pile:" : "") + el.getAttribute("data-filename");
+        st.seen.set(k, { l: rc.left + window.scrollX, t: rc.top + window.scrollY, r: rc.right + window.scrollX, b: rc.bottom + window.scrollY, el });
+      }
+      st.hits = new Set();
+      for (const [k, g] of st.seen) {
+        const hit = g.l < r && g.r > l && g.t < b && g.b > t;
+        if (hit) st.hits.add(k);
+        if (g.el.isConnected) { if (hit) g.el.setAttribute("data-rsel", "1"); else g.el.removeAttribute("data-rsel"); }
+      }
+      if (dy) raf = requestAnimationFrame(update);
+    };
+    const finish = (commit) => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      const cur = st;
+      st = null;
+      if (box) { box.remove(); box = null; }
+      document.body.classList.remove("rsel-active", "rsel-replace");
+      clearMarks();
+      if (!cur || !cur.active || !commit) return;
+      // Grid order, so the first selected cell becomes the anchor.
+      const keys = [];
+      for (const ve of rselLiveRef.current.gridVisible || []) {
+        const sk = ve.kind === "pile" ? `pile:${ve.stackId}` : ve.key;
+        if (!cur.hits.has(sk)) continue;
+        if (ve.kind === "pile") for (const m of ve.members) keys.push(rowKey(m));
+        else keys.push(ve.key);
+      }
+      rselCommitRef.current(keys, cur.additive);
+    };
+    const onDown = (e) => {
+      if (e.button !== 2 || e.pointerType !== "mouse" || !rselLiveRef.current.enabled) return;
+      const root = e.target && e.target.closest && e.target.closest('[data-testid="media-grid-files"]');
+      if (!root) return;
+      st = { x0: e.clientX, y0: e.clientY, px0: e.clientX + window.scrollX, py0: e.clientY + window.scrollY, cx: e.clientX, cy: e.clientY, active: false, additive: e.ctrlKey || e.metaKey || e.shiftKey, root, seen: new Map(), hits: new Set(), ctx: null };
+    };
+    const onMove = (e) => {
+      if (!st) return;
+      if (!(e.buttons & 2)) { finish(false); return; }
+      st.cx = e.clientX; st.cy = e.clientY;
+      if (!st.active) {
+        if (Math.hypot(e.clientX - st.x0, e.clientY - st.y0) < THRESH) return;
+        st.active = true;
+        box = document.createElement("div");
+        box.setAttribute("data-testid", "media-rubber-band");
+        Object.assign(box.style, { position: "fixed", zIndex: 9998, pointerEvents: "none", border: "1px solid var(--accent, #6366f1)", background: "rgba(99,102,241,.15)", borderRadius: "3px" });
+        document.body.appendChild(box);
+        document.body.classList.add("rsel-active");
+        if (!st.additive) document.body.classList.add("rsel-replace");
+        try { window.getSelection().removeAllRanges(); } catch {}
+      }
+      e.preventDefault();
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    const onScroll = () => { if (st && st.active && !raf) raf = requestAnimationFrame(update); };
+    const onUp = (e) => {
+      if (!st || e.button !== 2) return;
+      const cur = st;
+      if (cur.active) {
+        suppressCtxUntil = Date.now() + 400; // Windows / macOS: contextmenu comes after the release
+        finish(true);
+        return;
+      }
+      finish(false);
+      // Plain right-click whose menu was held back at the press (Linux): open it now.
+      if (cur.ctx && cur.ctx.target && cur.ctx.target.isConnected) {
+        replaying = true;
+        try {
+          cur.ctx.target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true, button: 2, buttons: 0, clientX: cur.ctx.x, clientY: cur.ctx.y, screenX: cur.ctx.sx, screenY: cur.ctx.sy, ctrlKey: cur.ctx.ctrl, shiftKey: cur.ctx.shift, altKey: cur.ctx.alt, metaKey: cur.ctx.meta }));
+        } finally { replaying = false; }
+      }
+    };
+    const onCtx = (e) => {
+      if (replaying) return;
+      if (Date.now() < suppressCtxUntil) { e.preventDefault(); e.stopPropagation(); suppressCtxUntil = 0; return; }
+      if (st && !st.ctx) {
+        // Pressed, not released yet (Linux): decide on release.
+        st.ctx = { target: e.target, x: e.clientX, y: e.clientY, sx: e.screenX, sy: e.screenY, ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey };
+        e.preventDefault(); e.stopPropagation();
+      }
+    };
+    const onKey = (e) => { if (e.key === "Escape" && st) finish(false); };
+    const onBlur = () => { if (st) finish(false); };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("contextmenu", onCtx, true);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("contextmenu", onCtx, true);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("blur", onBlur);
+      finish(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFlat]);
   // Toggle an entry (file tile or pile container) in/out of the selection —
   // desktop Ctrl+click lands here. The mobile two-finger tap uses shiftSelectTo.
   const toggleSelection = (entry) => {
@@ -5125,13 +5290,13 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
                         draggable={!it.dir && !isCoarsePointer() && (!inPlaylistView || isDragOutImage(it.displayName || it.name))}
                         {...(!it.dir ? compareDropProps(it) : {})}
                         onPointerDown={it.dir ? undefined : (e) => { compareShiftDown(e, ky); prefetchDragLink(mediaUrlOf(it), it.displayName || it.name); }}
-                        onDragEnd={it.dir ? undefined : endCompareDrag}
+                        onDragEnd={it.dir ? undefined : () => { endCompareDrag(); flushDragSel(); }}
                         onDragStart={it.dir ? undefined : (e) => {
                           if (inPlaylistView) { setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name }); return; }
                           startCompareDrag(e, ky);
                           // Drag a file (or the selection it belongs to) onto a folder to move it.
                           let carry = [...selectedKeysForStack];
-                          if (!carry.includes(ky)) { carry = [ky]; setSelKeys(new Set([ky])); setAnchorKey(ky); setSelectedKey(ky); }
+                          if (!carry.includes(ky)) { carry = [ky]; startTransition(() => { setSelKeys(new Set([ky])); setAnchorKey(ky); }); pendingDragSelRef.current = ky; }
                           e.dataTransfer.effectAllowed = "move";
                           try { e.dataTransfer.setData("application/x-schlorp-stack", JSON.stringify(carry)); } catch {}
                           setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });

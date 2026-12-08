@@ -1054,3 +1054,9 @@
         color:#fff;font-size:12px;font-weight:600;text-align:center;pointer-events:none;
       }
       [data-testid="media-row"][data-compare-over]{background:rgba(99,102,241,.32) !important}
+
+      /* Right-click drag box selection: preview set via DOM attributes, no re-render. */
+      body.rsel-active{user-select:none;-webkit-user-select:none}
+      body.rsel-replace [data-testid="media-grid-files"] [data-testid="media-tile-file"]:not([data-rsel]),
+      body.rsel-replace [data-testid="media-grid-files"] [data-testid="media-tile-pile"]:not([data-rsel]){outline:none !important}
+      [data-testid="media-grid-files"] [data-rsel]{outline:4px solid #fff !important;border-radius:10px !important}

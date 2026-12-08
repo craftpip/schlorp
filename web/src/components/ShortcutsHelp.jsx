@@ -17,6 +17,7 @@ const LIBRARY_SECTIONS = [
     { keys: ["x"], desc: "Grid view: collapse / expand stack" },
     { keys: ["q"], desc: "Grid view: go up one folder" },
     { keys: ["e", "Menu"], desc: "Open the right-click menu for the selected file / folder (then W / S and Space; Esc closes)" },
+    { keys: ["Right-drag"], desc: "Grid view: draw a box to select every file it touches (hold Ctrl or Shift to add to the selection)" },
   ] },
   { heading: "Sort & filter", rows: [
     { keys: ["g"], desc: "Toggle grid / list view" },
