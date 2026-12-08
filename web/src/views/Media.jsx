@@ -17,7 +17,7 @@ import { roaming as wasdRoaming, leave as wasdLeave, covered as wasdCovered, ent
 
 import { dateTimelineGroups } from "../lib/timelineGroups.js";
 import { cropCoverStyle } from "../lib/cropImage.js";
-import { setDragOutData } from "../lib/dragOut.js";
+import { setDragOutData, prefetchDragLink, isDragOutImage } from "../lib/dragOut.js";
 
 const ROT_STORE_KEY = "schlorp_viewer_rotations";
 function readMediaRotation(fp) {
@@ -172,10 +172,9 @@ export default function Media() {
   // drop modifier state on dragover) live here; data-compare-over lights the target (see compareOverElRef).
   const compareDragRef = useRef({ key: null, shift: false });
   // Compare-drag visuals live in the DOM, not React state: a state change
-  // re-renders the whole page (every tile) — at drag start and each time the
-  // pointer crosses a tile — which made dragging lag. `data-compare-over` on
-  // the target tile/row lights it (styles.css), `compare-dragging` on <body>
-  // shows the "Compare" spots, `data-compare-src` hides the dragged file's own.
+  // re-renders the whole page (every tile) each time the pointer crosses a
+  // tile, which made dragging lag. `data-compare-over` on the target tile/row
+  // (Shift held only) lights it (styles.css).
   const compareOverElRef = useRef(null);
   const setCompareOver = (el, label) => {
     const prev = compareOverElRef.current;
@@ -1988,11 +1987,6 @@ const collapseSpreadUnlessMember = (fid) => {
       const d = compareDragRef.current;
       if (!d.key || d.key === k) return false;
       if (e.shiftKey) d.shift = true;
-      // The "Compare" spot shown on each photo during a drag works without
-      // Shift: once a drag has begun Chrome stops delivering key presses,
-      // so Shift pressed mid-drag can't be seen at all.
-      const t = e.target;
-      if (t && t.closest && t.closest("[data-compare-zone]")) return true;
       return d.shift;
     };
     return {
@@ -2023,24 +2017,13 @@ const collapseSpreadUnlessMember = (fid) => {
     const sit = sk && itemsRef.current.find((x) => !x.dir && rowKey(x) === sk);
     return sit ? displayName(sit) : "dragged file";
   };
-  const compareSrcElRef = useRef(null);
-  // While a photo is being dragged, the other photos show a Compare spot.
+  // Compare is Shift-only: a plain drag changes nothing on the tiles.
   const startCompareDrag = (e, k) => {
     compareDragRef.current = { key: k, shift: !!e.shiftKey };
-    const it = itemsRef.current.find((x) => !x.dir && rowKey(x) === k);
-    const el = e.currentTarget;
-    // Deferred: changing the DOM inside dragstart can abort the drag.
-    if (isCompareImage(it)) setTimeout(() => {
-      if (compareDragRef.current.key !== k) return;
-      if (el) { el.setAttribute("data-compare-src", "1"); compareSrcElRef.current = el; }
-      document.body.classList.add("compare-dragging");
-    }, 0);
   };
   const endCompareDrag = () => {
     compareDragRef.current = { key: null, shift: false };
     setCompareOver(null);
-    document.body.classList.remove("compare-dragging");
-    if (compareSrcElRef.current) { compareSrcElRef.current.removeAttribute("data-compare-src"); compareSrcElRef.current = null; }
   };
   // Pressing / releasing Shift after a native drag has started: catch it on
   // every channel the browser may use (key events, or the modifier flags of
@@ -2535,6 +2518,9 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
     // view just displays the order). Disabled for folders, playlist views,
     // and while search/type filters hide files (visible !== all there).
     const dragEnabled = sort === "custom" && !inPlaylistView && !isDir && !filtersActive;
+    // Images can be dragged out of the window (desktop, other apps): the <img>
+    // itself is the drag source so the browser carries the loaded picture.
+    const dragOutImg = !isDir && !isCoarse && isDragOutImage(it.displayName || it.name);
     const isDropTarget = dropInfo && dropInfo.key === rk;
     const dropAlign = isDropTarget ? dropInfo.align : null;
     return (
@@ -2549,14 +2535,14 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         onDoubleClick={() => openItem(it)}
         onContextMenu={(e) => { if (e.ctrlKey) { e.preventDefault(); toggleSelection({ kind: "file", it, key: rk }); return; } if (!isDir && (gridMulti || (it && it._isPlaylistItem))) { e.preventDefault(); openContextMenu(e, { kind: "file", it, key: rk }); } }}
         title={dragEnabled ? `${displayName(it)} — drag to reorder` : `${displayName(it)} — click to select, double-click to open`}
-        draggable={isCoarse ? false : !isDir}
+        draggable={isCoarse ? false : (dragEnabled || (gridMulti && !isDir) || dragOutImg)}
         {...(!isDir ? compareDropProps(it) : {})}
-        onPointerDown={!isDir ? (e) => compareShiftDown(e, rk) : undefined}
+        onPointerDown={!isDir ? (e) => { compareShiftDown(e, rk); if (dragOutImg) prefetchDragLink(mediaUrlOf(it), it.displayName || it.name); } : undefined}
         onDragStart={(e) => {
           if (isCoarse) return;
           if (!(dragEnabled || (gridMulti && !isDir))) {
-            // Playlist view: no in-page drops, only drag-out to the desktop/other apps.
-            if (!isDir) setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });
+            // Playlist view: no in-page drops, only image drag-out to the desktop/other apps.
+            if (dragOutImg) setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });
             return;
           }
           startCompareDrag(e, rk);
@@ -2589,8 +2575,8 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           }
           // Stack drag: carry the dragged file(s) so pile drop targets add them
           try { e.dataTransfer.setData("application/x-schlorp-stack", JSON.stringify(carry)); } catch {}
-          // Drop outside the window (desktop, another app's file input) saves the file.
-          setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });
+          // Images: dropping outside the window (desktop, another app) saves the file.
+          if (dragOutImg) setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });
         }}
         onDragEnd={() => { endCompareDrag(); dragKeyRef.current = null; dragKeysRef.current = null; if (dropInfo) setDropInfo(null); }}
         style={{ position: "relative", flex: isDir ? "0 0 auto" : "0 0 auto", width: w, height: h, overflow: (menuOpen || isDropTarget) ? "visible" : "hidden", zIndex: menuOpen ? 60 : "auto", borderRadius: highlight || stackColor ? 10 : 0, background: isDir ? "var(--surface-2)" : "var(--surface-2)", outline: highlight ? "4px solid #fff" : (stackColor ? `3px solid ${stackColor}` : "none"), cursor: dragEnabled ? "grab" : "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, contentVisibility: menuOpen ? "visible" : "auto", containIntrinsicSize: `${w}px ${h}px`, animation: anim || undefined, userSelect: "none", WebkitUserSelect: "none", touchAction: "manipulation" }}
@@ -2606,10 +2592,10 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
               <video src={src} autoPlay muted loop playsInline preload="metadata" onLoadedData={markVideoLoaded} onError={markErr} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#000", borderRadius: highlight || stackColor ? 10 : 0, opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...tileRotStyle }} />
             ) : tileCrop ? (
               <span data-testid="media-tile-cropped" style={{ position: "absolute", left: "50%", top: "50%", width: cropBoxW, height: cropBoxH, overflow: "hidden", display: "block", transform: `translate(-50%,-50%) rotate(${tileRot}deg)` }}>
-                <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={markLoaded} onError={markErr} style={{ display: "block", background: "#000", opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...cropCoverStyle(tileCrop, tileCropRatio, cropBoxW, cropBoxH) }} />
+                <img src={src} alt="" loading="lazy" decoding="async" draggable={dragOutImg} onLoad={markLoaded} onError={markErr} style={{ display: "block", background: "#000", opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...cropCoverStyle(tileCrop, tileCropRatio, cropBoxW, cropBoxH) }} />
               </span>
             ) : (
-              <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={markLoaded} onError={markErr} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#000", borderRadius: highlight || stackColor ? 10 : 0, opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...tileRotStyle }} />
+              <img src={src} alt="" loading="lazy" decoding="async" draggable={dragOutImg} onLoad={markLoaded} onError={markErr} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#000", borderRadius: highlight || stackColor ? 10 : 0, opacity: loaded ? 1 : 0, transition: "opacity .45s ease", ...tileRotStyle }} />
             )}
           </span>
         ) : isDir ? (
@@ -2658,12 +2644,6 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         {tileCrop && (
           <span data-testid="media-tile-crop" title="Cropped — the original is kept (right-click to change or revert)" style={{ position: "absolute", bottom: 22, right: 6, zIndex: 3, width: 22, height: 22, borderRadius: 999, display: "grid", placeItems: "center", background: "rgba(0,0,0,.55)", color: "#fff", pointerEvents: "none" }}>
             <i className="bi bi-crop" style={{ fontSize: 11 }} />
-          </span>
-        )}
-        {/* Shown only during a photo drag (CSS: body.compare-dragging), lit by data-compare-over. */}
-        {isCompareImage(it) && (
-          <span data-testid="media-compare-zone" data-compare-zone="1" className="media-compare-zone media-compare-zone-tile">
-            <i className="bi bi-layout-split" /> Compare
           </span>
         )}
         {isDropTarget && (
@@ -5125,9 +5105,9 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
                     return (
                       <div key={isFlat ? it.rel || it.name : it.name} id={`media-file-${sanitizeKey(ky)}`} data-testid="media-row" data-filename={ky} data-selected={isSel} className={it.dir ? "mrow mrow-dir" : "mrow mrow-file"} style={{ display: "grid", gridTemplateColumns: "subgrid", gridColumn: "1 / -1", gap: "0 10px", alignItems: "center", padding: "10px 14px", borderBottom: "1px solid var(--border)", background: it.dir && folderDrop && folderDrop.key === `dir:${ky}` ? "rgba(99,102,241,0.22)" : isSel ? "rgba(99,102,241,0.14)" : it.dir ? "var(--surface-2)" : "var(--surface)", cursor: "pointer", userSelect: "none", WebkitUserSelect: "none", ...(it.dir ? dropRing(`dir:${ky}`) : null) }}
                         {...(it.dir ? folderDropProps(`dir:${ky}`, folderPathOf(it), displayName(it)) : {})}
-                        draggable={!it.dir && !isCoarsePointer()}
+                        draggable={!it.dir && !isCoarsePointer() && (!inPlaylistView || isDragOutImage(it.displayName || it.name))}
                         {...(!it.dir ? compareDropProps(it) : {})}
-                        onPointerDown={it.dir ? undefined : (e) => compareShiftDown(e, ky)}
+                        onPointerDown={it.dir ? undefined : (e) => { compareShiftDown(e, ky); prefetchDragLink(mediaUrlOf(it), it.displayName || it.name); }}
                         onDragEnd={it.dir ? undefined : endCompareDrag}
                         onDragStart={it.dir ? undefined : (e) => {
                           if (inPlaylistView) { setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name }); return; }
@@ -5151,9 +5131,6 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
                             <button data-testid="media-row-open-folder" onClick={(e) => { e.stopPropagation(); tapItem(it); }} onDoubleClick={(e) => { e.stopPropagation(); openItem(it); }} title={`${it.name} — click to select, double-click to open`} style={{ background: "none", border: 0, color: "var(--text)", fontWeight: 600, textAlign: "left", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0, maxWidth: "100%", userSelect: "none", WebkitUserSelect: "none" }}>{it.name}</button>
                           ) : (
                             <button data-testid="media-row-open-file" onClick={(e) => { e.stopPropagation(); tapItem(it); }} onDoubleClick={(e) => { e.stopPropagation(); openItem(it); }} title={`${displayName(it)} — click to select, double-click to open`} style={{ background: "none", border: 0, color: "var(--text)", fontWeight: 500, textAlign: "left", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: 0, minWidth: 0, maxWidth: "100%", userSelect: "none", WebkitUserSelect: "none" }}>{displayName(it)}</button>
-                          )}
-                          {isCompareImage(it) && (
-                            <span data-testid="media-compare-zone" data-compare-zone="1" className="media-compare-zone media-compare-zone-row"><i className="bi bi-layout-split" /> Compare</span>
                           )}
                           {!it.dir && it.compareWith && <i data-testid="media-row-compare" className="bi bi-layout-split" title={`Compares with ${String(it.compareWith).split("/").pop()} — right-click to unbind`} style={{ color: "#818cf8", fontSize: 12, flex: "0 0 auto" }} />}
                         </div>

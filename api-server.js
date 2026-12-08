@@ -826,6 +826,46 @@ app.get("/vnc/status", async (_req, res) => {
   res.json({ ok: true, enabled, running, vncPort: VNC_PORT_NUM, novncPort: NOVNC_PORT_NUM });
 });
 
+// ---- Drag-out links ----
+// Dragging a file out of the panel onto the desktop/another app hands that
+// app a link it fetches by itself, without the panel's session cookie (Chrome
+// on Wayland can't save the file on drop itself). So the page asks for a
+// signed link to that one file (POST /api/media/drag-link, needs a session),
+// valid DRAG_LINK_TTL_MS; /dl/<token>/<real name> serves it like
+// /media/<file>?download=1. The name segment is what the desktop saves it as.
+const DRAG_LINK_SECRET = require("crypto").randomBytes(32);
+const DRAG_LINK_TTL_MS = 10 * 60 * 1000;
+const DRAG_OUT_IMAGE_RE = /\.(jpe?g|png|gif|webp|avif|bmp|svg|heic|heif|tiff?|jxl)$/i;
+function dragLinkSig(rel, exp) {
+  return require("crypto").createHmac("sha256", DRAG_LINK_SECRET).update(`${rel}\n${exp}`).digest("base64url").slice(0, 32);
+}
+function makeDragToken(rel) {
+  const exp = Date.now() + DRAG_LINK_TTL_MS;
+  return { token: `${Buffer.from(JSON.stringify({ r: rel, e: exp })).toString("base64url")}.${dragLinkSig(rel, exp)}`, exp };
+}
+function readDragToken(token) {
+  const [payload, sig] = String(token || "").split(".");
+  if (!payload || !sig) return null;
+  let o;
+  try { o = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")); } catch { return null; }
+  if (!o || typeof o.r !== "string" || !o.r || !Number.isFinite(o.e) || o.e < Date.now()) return null;
+  const want = Buffer.from(dragLinkSig(o.r, o.e));
+  const got = Buffer.from(sig);
+  if (want.length !== got.length || !require("crypto").timingSafeEqual(want, got)) return null;
+  return o.r;
+}
+app.use((req, res, next) => {
+  const m = /^\/dl\/([^/]+)\/[^/]+$/.exec(req.path);
+  if (!m) return next();
+  if (req.method !== "GET" && req.method !== "HEAD") return res.status(405).end();
+  const rel = readDragToken(m[1]);
+  if (!rel) return res.status(403).type("text/plain").send("This drag link has expired — drag the file out of the panel again.");
+  // Rewrite to the normal media route; the auth middleware lets it through.
+  req._schlorpDragLink = true;
+  req.url = `/media/${rel.split("/").map(encodeURIComponent).join("/")}?download=1`;
+  return next();
+});
+
 // ---- Auth middleware: everything below this line requires a password when set ----
 // Session cookie name per browser-facing port: cookies are shared by every
 // port on a host, so two installs (e.g. :6768 and a test copy on :6899)
@@ -857,6 +897,8 @@ app.use((req, res, next) => {
     if (internalOk) return next();
   }
   if (!isPanelProtected()) return next();
+  // Signed drag-out link (see readDragToken): one file, read only.
+  if (req._schlorpDragLink && (req.method === "GET" || req.method === "HEAD") && req.path.startsWith("/media/")) return next();
   // Public endpoints
   if (req.path === "/api/auth/status" || req.path === "/api/auth" || req.path === "/health" || req.path.startsWith("/health") || req.path === "/vnc/status" || req.path === "/website" || req.path.startsWith("/website/")) return next();
   // Session token from a password or pattern login. Reads (GET/HEAD: media,
@@ -1552,6 +1594,35 @@ app.post("/api/media/rename", async (req, res) => {
     return res.status(500).json({ ok: false, error: error.message });
   }
 });
+// Signed drag-out link for one media file (see readDragToken). Body: { url }
+// = the file's /media/... URL as the page uses it.
+app.post("/api/media/drag-link", async (req, res) => {
+  try {
+    let rel = String(req.body?.url || "").split(/[?#]/)[0];
+    if (!rel.startsWith("/media/")) return res.status(400).json({ ok: false, error: "url must be a /media/ path" });
+    try { rel = decodeURIComponent(rel.slice("/media/".length)); } catch { return res.status(400).json({ ok: false, error: "bad url" }); }
+    const fullPath = path.join(mediaDir, rel);
+    const relCheck = path.relative(mediaDir, fullPath);
+    if (!relCheck || relCheck.startsWith("..") || path.isAbsolute(relCheck)) return res.status(400).json({ ok: false, error: "bad path" });
+    if (isHiddenMetaName(path.basename(fullPath)) || path.basename(fullPath) === path.basename(mediaVault.vaultFile)) return res.status(404).json({ ok: false, error: "not found" });
+    const st = await fs.stat(fullPath).catch(() => null);
+    if (!st || !st.isFile()) return res.status(404).json({ ok: false, error: "not found" });
+    const info = await mediaVault.fileInfo(fullPath).catch(() => null);
+    let name = path.basename(fullPath);
+    if (info && info.locked) {
+      name = await mediaVault.fileName(fullPath).catch(() => null);
+      if (!name) return res.status(423).json({ ok: false, error: "media vault is locked" });
+    }
+    // Images only: drag-out never hands a desktop app a link to a video or other file.
+    if (!DRAG_OUT_IMAGE_RE.test(name)) return res.status(415).json({ ok: false, error: "only images can be dragged out" });
+    const relPosix = relCheck.split(path.sep).join("/");
+    const { token, exp } = makeDragToken(relPosix);
+    return res.json({ ok: true, url: `/dl/${token}/${encodeURIComponent(name)}`, name, expiresAt: exp });
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: error.message });
+  }
+});
+
 // Image compare links. Shift+drag file1 onto file2 in the library binds
 // main=file2 → source=file1; viewing file2 slides between the two.
 app.get("/api/compare", async (_req, res) => {
