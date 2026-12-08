@@ -19,6 +19,7 @@ import { dateTimelineGroups } from "../lib/timelineGroups.js";
 import { cropCoverStyle } from "../lib/cropImage.js";
 import { setDragOutData, prefetchDragLink, isDragOutImage, applyDragPicture, DRAG_LAYER_STYLE } from "../lib/dragOut.js";
 
+let coarseMql = null;
 const ROT_STORE_KEY = "schlorp_viewer_rotations";
 // Parsed once per change of the stored string: this runs for every tile on
 // every render, and re-parsing the whole map each time added up.
@@ -382,9 +383,13 @@ export default function Media() {
       return ns;
     }, { replace: true });
   };
+  // One MediaQueryList for the page: matchMedia() was called per tile per
+  // render (hundreds of times a click). .matches stays live.
   const isCoarsePointer = () => {
-    try { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); }
-    catch { return false; }
+    try {
+      if (!coarseMql && window.matchMedia) coarseMql = window.matchMedia("(pointer: coarse)");
+      return !!(coarseMql && coarseMql.matches);
+    } catch { return false; }
   };
   // Mobile (coarse pointer): single tap selects, double-tap opens. Touch
   // browsers don't reliably fire dblclick, so track tap timing manually.
@@ -2862,7 +2867,10 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
   // height are known before any tile mounts — the container can never collapse
   // to zero height and leave the page blank. Any unusable layout (no measured
   // width, zero rows, empty slice) falls back to rendering every cell.
-  const VIRT_MIN = 600;
+  // Above this many cells only the rows near the viewport are rendered. At 600
+  // a 510-photo folder rendered every tile, and each click / Shift-select
+  // re-rendered all of them (~200 ms at laptop speed).
+  const VIRT_MIN = 120;
   const VIRT_OVERSCAN = 3;
   const [filesBox, setFilesBox] = useState(null);
   const filesBoxRef = useRef(null);
