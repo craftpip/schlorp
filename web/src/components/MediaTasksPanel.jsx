@@ -281,7 +281,23 @@ export async function filesFromDataTransfer(dt) {
   return out;
 }
 
+// A drag that started on this page (tile, row, viewer image) is never an
+// upload, even when it carries "Files": Chrome adds the picture itself as a
+// file to a native <img> drag (used for dragging images out to the desktop).
+// Drags from outside the window never fire dragstart in this document.
+let pageDragActive = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("dragstart", () => { pageDragActive = true; }, true);
+  const done = () => { pageDragActive = false; };
+  window.addEventListener("dragend", done, true);
+  window.addEventListener("drop", () => setTimeout(done, 0), true);
+  // No mouse moves reach the page during a drag: one after it means the drag
+  // is over even if dragend never arrived (its tile was removed mid-drag).
+  window.addEventListener("mousemove", () => { if (pageDragActive) done(); }, true);
+}
+
 export function isOsFileDrag(e) {
+  if (pageDragActive) return false;
   const types = e && e.dataTransfer && e.dataTransfer.types;
   if (!types) return false;
   return Array.from(types).includes("Files");

@@ -2540,6 +2540,11 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         onPointerDown={!isDir ? (e) => { compareShiftDown(e, rk); if (dragOutImg) prefetchDragLink(mediaUrlOf(it), it.displayName || it.name); } : undefined}
         onDragStart={(e) => {
           if (isCoarse) return;
+          // The <img> is the native drag source (for drag-out); keep the
+          // drag picture the whole tile, as before.
+          if (e.target !== e.currentTarget) {
+            try { const r = e.currentTarget.getBoundingClientRect(); e.dataTransfer.setDragImage(e.currentTarget, e.clientX - r.left, e.clientY - r.top); } catch {}
+          }
           if (!(dragEnabled || (gridMulti && !isDir))) {
             // Playlist view: no in-page drops, only image drag-out to the desktop/other apps.
             if (dragOutImg) setDragOutData(e.dataTransfer, { url: mediaUrlOf(it), name: it.displayName || it.name });

@@ -9,7 +9,8 @@
 // POST /api/media/drag-link). It is fetched on pointerdown so it is ready
 // when the drag starts; a synchronous request covers a drag that beats it.
 // In-page drags are not affected: internal drop targets read their own
-// application/x-schlorp-* types, and these never add the "Files" type.
+// application/x-schlorp-* types, and isOsFileDrag() ignores drags that
+// started on this page (Chrome adds the image as "Files" to an <img> drag).
 
 const IMAGE_RE = /\.(jpe?g|png|gif|webp|avif|bmp|svg|heic|heif|tiff?|jxl)$/i;
 const MIME = {
