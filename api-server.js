@@ -103,6 +103,11 @@ const { createMediaVault, safeStoredName } = require("./scan-videos/media-vault"
 const { createCompareStore, normRel: normCompareRel } = require("./scan-videos/media-compare");
 const { createCropStore } = require("./scan-videos/media-crop");
 const mediaVault = createMediaVault({ mediaDir, rootDir, isProtected: isPanelProtected });
+// Hidden folder names: encrypted folders get code names, real names sealed
+// inside (scan-videos/media-dirnames.js). Every path-keyed store follows a
+// folder rename via renameMediaFolderInPlace.
+const mediaDirNamesLib = require("./scan-videos/media-dirnames");
+const mediaDirNames = mediaDirNamesLib.createDirNames({ mediaDir, vault: mediaVault, onRenamed: (a, b) => renameMediaFolderInPlace(a, b) });
 let lastPanelActivity = Date.now();
 function vaultStatusFull() {
   const sec = patternAuth.publicSettings();
@@ -958,7 +963,7 @@ app.use("/media", async (req, res, next) => {
   const fullPath = path.join(mediaDir, rel);
   const relCheck = path.relative(mediaDir, fullPath);
   if (!relCheck || relCheck.startsWith("..") || path.isAbsolute(relCheck)) return next();
-  if (path.basename(fullPath) === path.basename(mediaVault.vaultFile)) return res.status(404).end();
+  if (path.basename(fullPath) === path.basename(mediaVault.vaultFile) || isHiddenMetaName(path.basename(fullPath))) return res.status(404).end();
   let info;
   try { info = await mediaVault.fileInfo(fullPath); } catch { return next(); }
   if (!info || !info.locked) return next();
@@ -1137,7 +1142,16 @@ async function listMediaDir(resolved, flat) {
   // Lock state (plan 039): encrypted files report their plain size and the
   // creation time stored in the header.
   await mapLimit(items, 64, async (it) => {
-    if (it.dir) return;
+    if (it.dir) {
+      // Hidden folder (encrypted): code name on disk, real name while the vault is open.
+      const dirFull = path.join(resolved, it.name);
+      if (await mediaDirNamesLib.isHiddenDir(dirFull)) {
+        it.locked = true;
+        const real = await mediaDirNames.realNameOf(dirFull);
+        if (real) it.displayName = real;
+      }
+      return;
+    }
     const full = path.join(resolved, ...String(it.rel || it.name).split("/").filter(Boolean));
     const info = await mediaVault.fileInfo(full).catch(() => null);
     if (!info || !info.locked) return;
@@ -1200,6 +1214,24 @@ async function listMediaDir(resolved, flat) {
       }
     }
   } catch {}
+  // Flat view: hidden folders inside the path are shown by their real names
+  // (displayDir = the folder part of rel, as shown; only set when it differs).
+  if (flat) {
+    const cache = new Map();
+    const base = path.relative(mediaDir, resolved).split(path.sep).join("/");
+    const baseShown = base && base !== "." ? await mediaDirNames.displayRel(base, cache).catch(() => base) : "";
+    await mapLimit(items, 16, async (it) => {
+      const rel = String(it.rel || "");
+      const at = rel.lastIndexOf("/");
+      if (at <= 0) return;
+      const dirPart = rel.slice(0, at);
+      if (!dirPart.split("/").some((seg) => mediaCrypto.isCodeName(seg))) return;
+      const full = base && base !== "." ? `${base}/${dirPart}` : dirPart;
+      const shown = await mediaDirNames.displayRel(full, cache).catch(() => full);
+      const shownDir = baseShown ? shown.slice(baseShown.length + 1) : shown;
+      if (shownDir && shownDir !== dirPart) it.displayDir = shownDir;
+    });
+  }
   return items;
 }
 
@@ -1346,7 +1378,9 @@ app.get("/api/media", async (req, res) => {
     const resolved = resolveMediaOutputDir(folder);
     const items = await listMediaDir(resolved, flat);
     await attachCachedRatios(items, folder);
-    return res.json({ ok: true, folder, flat, items });
+    // Breadcrumbs: the folder path with hidden folders by their real names.
+    const folderDisplay = folder ? await mediaDirNames.displayRel(folder).catch(() => folder) : "";
+    return res.json({ ok: true, folder, flat, items, folderDisplay });
   } catch (error) {
     return res.status(400).json({ ok: false, error: error.message });
   }
@@ -1564,6 +1598,24 @@ app.delete("/api/media", async (req, res) => {
     return res.status(500).json({ ok: false, error: error.message });
   }
 });
+// Shown form of media folder paths (hidden folders by real name while the
+// vault is open), for pages that store folder paths: Saved lists, Dashboard.
+// Body: { paths: ["a/k7q2…", …] } → { paths: { "a/k7q2…": "a/trip" } }.
+app.post("/api/media/display-paths", async (req, res) => {
+  try {
+    const list = Array.isArray(req.body?.paths) ? req.body.paths.map((p) => String(p || "")).slice(0, 500) : [];
+    const cache = new Map();
+    const out = {};
+    for (const p of list) {
+      const norm = mediaDirNamesLib.normRel(p);
+      if (!norm || norm.split("/").includes("..")) { out[p] = p; continue; }
+      out[p] = await mediaDirNames.displayRel(norm, cache).catch(() => p);
+    }
+    return res.json({ ok: true, paths: out });
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: error.message });
+  }
+});
 // Folder rename (folder chips): moves a subfolder within the same parent.
 app.post("/api/media/rename", async (req, res) => {
   try {
@@ -1583,12 +1635,19 @@ app.post("/api/media/rename", async (req, res) => {
     const stat = await fs.stat(fullPath).catch(() => null);
     if (!stat) return res.status(404).json({ ok: false, error: "not found" });
     if (!stat.isDirectory()) return res.status(400).json({ ok: false, error: "not a folder" });
+    // Hidden folder (encrypted): the code name stays, only the sealed real name changes.
+    if (await mediaDirNamesLib.isHiddenDir(fullPath)) {
+      if (newName.startsWith(".")) return res.status(400).json({ ok: false, error: "invalid name" });
+      await mediaDirNames.renameHidden(fullPath, newName);
+      return res.json({ ok: true, hidden: true });
+    }
     if (newName === name) return res.json({ ok: true });
     const exists = await fs.stat(newPath).catch(() => null);
     if (exists) return res.status(400).json({ ok: false, error: "a folder with that name already exists" });
     await fs.rename(fullPath, newPath);
-    try { await mediaCompare.renamePrefix(rel.split(path.sep).join("/"), rel2.split(path.sep).join("/")); } catch {}
-    try { await mediaCrop.renamePrefix(rel.split(path.sep).join("/"), rel2.split(path.sep).join("/")); } catch {}
+    // Playlists, sizes, custom order, compare/crop links, queues and saved-sync
+    // lists all follow (before, only compare/crop did and the rest went stale).
+    await renameMediaFolderInPlace(rel.split(path.sep).join("/"), rel2.split(path.sep).join("/"));
     return res.json({ ok: true });
   } catch (error) {
     return res.status(500).json({ ok: false, error: error.message });
@@ -2035,6 +2094,82 @@ async function renameMediaKeyInPlace(oldRel, newRel) {
     });
   } catch {}
 }
+// A folder moved from oldRel to newRel (media-relative): every store keyed by
+// media paths follows — compare/crop links, playlists, the size cache, custom
+// order (scope keys, flat keys, moved slots), the download queues and the
+// saved-sync lists (so downloads keep landing in the folder after it gets a
+// hidden code name). Stacks live inside the folder and move with it.
+async function renameMediaFolderInPlace(oldRel, newRel) {
+  const { rewriteRel, rewriteMediaorder, normRel } = mediaDirNamesLib;
+  oldRel = normRel(oldRel); newRel = normRel(newRel);
+  if (!oldRel || !newRel || oldRel === newRel) return;
+  try { await mediaCompare.renamePrefix(oldRel, newRel); } catch {}
+  try { await mediaCrop.renamePrefix(oldRel, newRel); } catch {}
+  try {
+    await withPlaylistFile(async () => {
+      const data = await loadPlaylistsRaw();
+      let mutated = false;
+      for (const pl of data.playlists) {
+        for (const it of pl.items) { const r = rewriteRel(it.key, oldRel, newRel); if (r != null) { it.key = r; mutated = true; } }
+      }
+      if (mutated) await savePlaylistsRaw(data);
+    });
+  } catch (e) { console.error(`[folders] playlists rewrite failed: ${e.message}`); }
+  try {
+    const dims = await loadMediadims();
+    let mutated = false;
+    for (const k of Object.keys(dims)) {
+      const r = rewriteRel(k, oldRel, newRel);
+      if (r != null && r !== k) { dims[r] = dims[k]; delete dims[k]; mutated = true; }
+    }
+    if (mutated) await saveMediadims();
+  } catch (e) { console.error(`[folders] sizes rewrite failed: ${e.message}`); }
+  try {
+    const scopes = await loadMediaorder();
+    const slots = await loadMovedSlots();
+    if (rewriteMediaorder(scopes, slots, oldRel, newRel)) await saveMediaorder();
+  } catch (e) { console.error(`[folders] custom order rewrite failed: ${e.message}`); }
+  // Download queues: folder targets, and finished items' file paths.
+  const moveFolderField = (obj, key = "folder") => {
+    if (!obj || typeof obj[key] !== "string") return false;
+    const r = rewriteRel(obj[key], oldRel, newRel);
+    if (r == null) return false;
+    obj[key] = r;
+    return true;
+  };
+  const moveFilePath = (obj) => {
+    if (!obj || typeof obj.filePath !== "string" || !obj.filePath) return false;
+    const abs = path.isAbsolute(obj.filePath) ? obj.filePath : path.resolve(rootDir, obj.filePath);
+    const rel = path.relative(mediaDir, abs).split(path.sep).join("/");
+    if (rel.startsWith("..")) return false;
+    const r = rewriteRel(rel, oldRel, newRel);
+    if (r == null) return false;
+    const nextAbs = path.join(mediaDir, ...r.split("/"));
+    obj.filePath = path.isAbsolute(obj.filePath) ? nextAbs : path.relative(rootDir, nextAbs);
+    return true;
+  };
+  try {
+    let mutated = false;
+    for (const it of [...(webQueue.active || []), ...(webQueue.completed || [])]) {
+      if (moveFolderField(it)) mutated = true;
+      if (moveFilePath(it)) mutated = true;
+    }
+    if (mutated) { await saveWebQueue(); try { wsBroadcastQueue(); } catch {} }
+  } catch (e) { console.error(`[folders] web queue rewrite failed: ${e.message}`); }
+  try {
+    const st = await readStateFile();
+    let mutated = false;
+    for (const l of st.config.savedLists || []) if (moveFolderField(l)) mutated = true;
+    for (const l of Object.values(st.lists || {})) if (moveFolderField(l)) mutated = true;
+    if (mutated) await writeStateFile(st);
+  } catch (e) { console.error(`[folders] saved-sync lists rewrite failed: ${e.message}`); }
+  try {
+    const q = await readQueueFile();
+    let mutated = false;
+    for (const it of [...q.pending, ...q.completed]) if (moveFolderField(it)) mutated = true;
+    if (mutated) await writeQueueFile(q);
+  } catch (e) { console.error(`[folders] sync queue rewrite failed: ${e.message}`); }
+}
 // Put a finished temp file in place under `wanted` in `dir` without ever
 // overwriting: link() fails with EEXIST when the name is taken, then
 // `next(name)` picks another. Drives without hard links fall back to a
@@ -2251,26 +2386,34 @@ async function collectLockTargets(folder, keys, dirs) {
     out.add(full);
     for (const p of await companionPosterPaths(full)) out.add(p);
   }
-  const base = resolveMediaOutputDir(folder);
-  for (const raw of dirs) {
-    const d = String(raw ?? "").replace(/\\/g, "/").trim();
-    if (d.split("/").includes("..") || d.startsWith("/")) continue;
-    const full = d ? path.resolve(base, ...d.split("/").filter(Boolean)) : base;
-    const rel = path.relative(mediaDir, full);
-    if (rel.startsWith("..") || path.isAbsolute(rel)) continue;
+  for (const full of resolveLockDirs(folder, dirs)) {
     const list = [];
     await walkLockable(full, list);
     for (const p of list) out.add(p);
   }
   return [...out];
 }
+// The request's folders as absolute paths inside media/.
+function resolveLockDirs(folder, dirs) {
+  const base = resolveMediaOutputDir(folder);
+  const out = [];
+  for (const raw of dirs) {
+    const d = String(raw ?? "").replace(/\\/g, "/").trim();
+    if (d.split("/").includes("..") || d.startsWith("/")) continue;
+    const full = d ? path.resolve(base, ...d.split("/").filter(Boolean)) : base;
+    const rel = path.relative(mediaDir, full);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) continue;
+    out.push(full);
+  }
+  return out;
+}
 let lockJob = null;
 let lockJobCounter = 0;
 let lockBroadcastAt = 0;
 function lockJobSnapshot() {
   if (!lockJob) return null;
-  const { id, action, total, done, skipped, failed, current, status, startedAt, finishedAt, errors, label } = lockJob;
-  return { id, action, total, done, skipped, failed, current, status, startedAt, finishedAt, errors: errors.slice(0, 20), label };
+  const { id, action, total, done, skipped, failed, current, status, startedAt, finishedAt, errors, label, dirMoves } = lockJob;
+  return { id, action, total, done, skipped, failed, current, status, startedAt, finishedAt, errors: errors.slice(0, 20), label, dirMoves: dirMoves || [] };
 }
 function broadcastLockJob(force) {
   const now = Date.now();
@@ -2278,7 +2421,8 @@ function broadcastLockJob(force) {
   lockBroadcastAt = now;
   wsBroadcast({ type: "media:lock", job: lockJobSnapshot() });
 }
-async function runLockJob(job, targets) {
+async function runLockJob(job, targets, dirRoots = []) {
+  let vaultLocked = false;
   for (const full of targets) {
     if (job.cancel) break;
     job.current = mediaRelOf(full, mediaDir);
@@ -2290,9 +2434,28 @@ async function runLockJob(job, targets) {
       job.failed += 1;
       job.errors.push({ file: job.current, error: e.message });
       console.error(`[lock] ${job.action} ${job.current} failed: ${e.message}`);
-      if (e.status === 423) break;
+      if (e.status === 423) { vaultLocked = true; break; }
     }
     broadcastLockJob(false);
+  }
+  // Folder names last (file paths above were collected under the old names):
+  // lock gives each folder in the tree a code name, unlock restores them.
+  if (!job.cancel && !vaultLocked && dirRoots.length) {
+    job.current = "Folder names…";
+    broadcastLockJob(true);
+    job.dirMoves = [];
+    for (const root of dirRoots) {
+      try {
+        const moves = job.action === "lock"
+          ? await mediaDirNames.hideTree(root, { shouldStop: () => job.cancel })
+          : await mediaDirNames.revealTree(root, { shouldStop: () => job.cancel });
+        job.dirMoves.push(...moves);
+      } catch (e) {
+        job.failed += 1;
+        job.errors.push({ file: mediaRelOf(root, mediaDir), error: e.message });
+        console.error(`[lock] folder names (${job.action}) failed: ${e.message}`);
+      }
+    }
   }
   job.status = job.cancel ? "cancelled" : "done";
   job.current = null;
@@ -2541,10 +2704,12 @@ app.post("/api/media/lock", async (req, res) => {
       lockJob = previousJob;
       throw e;
     }
+    const dirRoots = resolveLockDirs(folder, dirs);
+    if (dirRoots.length === 1) job.label = `folder ${await mediaDirNames.displayRel(mediaRelOf(dirRoots[0], mediaDir)).catch(() => "") || "media"}`;
     job.total = targets.length;
     job.current = null;
     broadcastLockJob(true);
-    void runLockJob(job, targets).catch((e) => {
+    void runLockJob(job, targets, dirRoots).catch((e) => {
       job.status = "error";
       job.errors.push({ file: null, error: e.message });
       broadcastLockJob(true);
@@ -2789,6 +2954,7 @@ app.get("/api/playlists/:id", async (req, res) => {
     const posterDeadline = Date.now() + 800;
     const unlocked = mediaVault.status().unlocked;
     let postersPending = false;
+    const plDirCache = new Map(); // hidden folder → shown name, per request
     // Enrich items with file stats for Media playlist view
     const enriched = await mapLimit(pl.items, 16, async (it) => {
       const fullPath = path.join(mediaDir, ...it.key.split("/").filter(Boolean));
@@ -2808,6 +2974,14 @@ app.get("/api/playlists/:id", async (req, res) => {
         if (lockInfo.header.createdMs > 0) entry.created = new Date(lockInfo.header.createdMs).toISOString();
         const real = await mediaVault.fileName(fullPath, { size: stat.size, mtimeMs: stat.mtimeMs }).catch(() => null);
         if (real) entry.displayName = real;
+      }
+      // Hidden folders in the item's path: shown by their real names.
+      if (it.key.includes("/")) {
+        const dirPart = it.key.slice(0, it.key.lastIndexOf("/"));
+        if (dirPart.split("/").some((seg) => mediaCrypto.isCodeName(seg))) {
+          const shown = await mediaDirNames.displayRel(dirPart, plDirCache).catch(() => dirPart);
+          if (shown !== dirPart) entry.displayDir = shown;
+        }
       }
       // Videos get their poster as `thumb` (media-relative key for /media/ URLs).
       const shownName = entry.displayName || name;

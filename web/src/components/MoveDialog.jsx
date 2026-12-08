@@ -19,6 +19,7 @@ export default function MoveDialog({ open, items, sourceFolder, heading, stackNo
   // open, so the initial state is always the menu-click sourceFolder.
   const [cwd, setCwd] = useState(sourceFolder || "");
   const [dirs, setDirs] = useState([]);
+  const [cwdShown, setCwdShown] = useState({ cwd: "", shown: "" });
   const [loading, setLoading] = useState(false);
   const [fetchErr, setFetchErr] = useState("");
   const [moving, setMoving] = useState(false);
@@ -50,7 +51,10 @@ export default function MoveDialog({ open, items, sourceFolder, heading, stackNo
         const r = await fetch(`/api/media?folder=${encodeURIComponent(cwd)}`);
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) throw new Error((j && j.error) || "load failed");
-        if (!cancelled) setDirs((Array.isArray(j.items) ? j.items : []).filter((it) => it && it.dir));
+        if (!cancelled) {
+          setDirs((Array.isArray(j.items) ? j.items : []).filter((it) => it && it.dir));
+          setCwdShown({ cwd, shown: String(j.folderDisplay || "") });
+        }
       } catch (e) {
         if (!cancelled) { setDirs([]); setFetchErr(e.message || String(e)); }
       } finally {
@@ -72,6 +76,9 @@ export default function MoveDialog({ open, items, sourceFolder, heading, stackNo
   if (!open) return null;
 
   const crumbs = cwd ? cwd.split("/").filter(Boolean) : [];
+  // Hidden (encrypted) folders: labels by real name while the vault is open.
+  const shownCrumbs = cwdShown.cwd === cwd && cwdShown.shown ? cwdShown.shown.split("/").filter(Boolean) : [];
+  const crumbLabel = (i) => (shownCrumbs.length === crumbs.length ? shownCrumbs[i] : crumbs[i]);
   const parentOf = (name) => {
     const s = String(name || "");
     const i = s.lastIndexOf("/");
@@ -235,9 +242,9 @@ export default function MoveDialog({ open, items, sourceFolder, heading, stackNo
             <span key={i} style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <span style={{ color: "var(--muted)" }}>/</span>
               {i === crumbs.length - 1 ? (
-                <span data-testid="media-move-crumb-current" className="btn btn-sm btn-primary" style={{ pointerEvents: "none" }}>{c}</span>
+                <span data-testid="media-move-crumb-current" className="btn btn-sm btn-primary" style={{ pointerEvents: "none" }}>{crumbLabel(i)}</span>
               ) : (
-                <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setCwd(crumbs.slice(0, i + 1).join("/"))}>{c}</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setCwd(crumbs.slice(0, i + 1).join("/"))}>{crumbLabel(i)}</button>
               )}
             </span>
           ))}
@@ -257,11 +264,11 @@ export default function MoveDialog({ open, items, sourceFolder, heading, stackNo
                 data-testid="media-move-enter"
                 type="button"
                 onClick={() => setCwd(cwd ? `${cwd}/${d.name}` : d.name)}
-                title={`Open ${d.name}`}
+                title={`Open ${d.displayName || d.name}`}
                 style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", padding: 0, cursor: "pointer", color: "var(--text)", fontSize: 13, textAlign: "left" }}
               >
                 <i className="bi bi-folder-fill media-move-icon" style={{ fontSize: 14, flexShrink: 0 }} />
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.displayName || d.name}</span>
               </button>
               <button
                 data-testid="media-move-into"

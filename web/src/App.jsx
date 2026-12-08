@@ -232,6 +232,11 @@ export default function App() {
       try {
         const m = JSON.parse(e.data);
         if (m.type === "health") setHealth(m);
+        // Encrypt/Decrypt folder finished (any tab or device): pages inside a
+        // renamed folder follow it (Media listens; dedupes by job id).
+        if (m.type === "media:lock" && m.job && m.job.status !== "running" && Array.isArray(m.job.dirMoves) && m.job.dirMoves.length) {
+          window.dispatchEvent(new CustomEvent("schlorp:folders-moved", { detail: { jobId: m.job.id, moves: m.job.dirMoves } }));
+        }
       } catch {}
     };
     return () => ws.close();

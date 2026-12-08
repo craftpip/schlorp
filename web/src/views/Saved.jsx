@@ -27,6 +27,19 @@ export default function Saved() {
   };
 
   const [listsState, setListsState] = useState({});
+  // Hidden (encrypted) folders are stored by code path; show real names
+  // while the vault is open (POST /api/media/display-paths).
+  const [shownPaths, setShownPaths] = useState({});
+  useEffect(() => {
+    const want = [...new Set([...lists.map((l) => l.folder), ...pending.map((p) => p.folder)].map((f) => String(f || "")).filter((f) => f && !(f in shownPaths)))];
+    if (!want.length) return;
+    let cancelled = false;
+    fetch("/api/media/display-paths", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paths: want }) })
+      .then((r) => r.json()).then((j) => { if (!cancelled && j && j.ok && j.paths) setShownPaths((m) => ({ ...m, ...j.paths })); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [lists, pending, shownPaths]);
+  const shownFolder = (f) => (f && shownPaths[f]) || f || "";
   const [crawlAll, setCrawlAll] = useState(null);
   const startCrawlAll = async (downloadAfter) => {
     if (crawlAll?.running) { showToast("Crawl all is already running"); return; }
@@ -106,7 +119,7 @@ export default function Saved() {
   const startEdit = (idx) => {
     const l = lists[idx];
     const st = listsState[l.url] || {};
-    setUrl(l.url || ""); setFolder(l.folder || ""); setAccount(l.account || "default"); setSchedule(l.schedule || "30m"); setEditLastSeenUrl(st.lastSeenUrl || ""); setEditingIdx(idx); setShowAdd(false);
+    setUrl(l.url || ""); setFolder(shownFolder(l.folder)); setAccount(l.account || "default"); setSchedule(l.schedule || "30m"); setEditLastSeenUrl(st.lastSeenUrl || ""); setEditingIdx(idx); setShowAdd(false);
   };
   const cancelEdit = () => { setEditingIdx(null); setShowAdd(false); setUrl(""); setFolder(""); setAccount("default"); setSchedule("30m"); setEditLastSeenUrl(""); };
   const crawlInProgress = (skipIdx, opts = {}) =>
@@ -146,7 +159,7 @@ export default function Saved() {
     const listAccount = l.account || "default";
     const candidates = pendingOverride || pending;
     const pendingForFolder = candidates.filter((p) => (p.folder || "") === folder);
-    if (!pendingForFolder.length) { setMsg(`No pending for ${folder || "—"}`); return; }
+    if (!pendingForFolder.length) { setMsg(`No pending for ${shownFolder(folder) || "—"}`); return; }
     setBusyIdx(`dl-${idx}`);
     try {
       const urls = pendingForFolder.map((p) => p.url);
@@ -162,7 +175,11 @@ export default function Saved() {
   const onAddList = async (e) => {
     e.preventDefault();
     setMsg("");
-    const entry = { url: url.trim(), folder: folder.trim(), account: account.trim() || "default", schedule: schedule.trim() || "30m" };
+    // Editing a list in a hidden folder: the field shows the real name; keep
+    // the stored code path unless the folder was actually changed.
+    const prevFolder = editingIdx !== null ? String(lists[editingIdx]?.folder || "") : "";
+    const folderValue = prevFolder && folder.trim() === shownFolder(prevFolder) ? prevFolder : folder.trim();
+    const entry = { url: url.trim(), folder: folderValue, account: account.trim() || "default", schedule: schedule.trim() || "30m" };
     const nextLists = editingIdx !== null ? lists.map((l, i) => i === editingIdx ? entry : l) : [...lists, entry];
     const body = { savedLists: nextLists };
     // need to send full config: accounts + savedLists
@@ -308,7 +325,7 @@ export default function Saved() {
                     <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontWeight: 600, fontSize: 13, wordBreak: "break-all" }}>{l.url}</div>
-                        <div style={{ fontSize: 13, color: "var(--muted)" }}>folder: {l.folder || "—"} · profile: {l.account || "default"} · every: {l.schedule || "30m"}</div>
+                        <div style={{ fontSize: 13, color: "var(--muted)" }}>folder: {shownFolder(l.folder) || "—"} · profile: {l.account || "default"} · every: {l.schedule || "30m"}</div>
                         {st.paused && (
                           <div style={{ marginTop: 8, background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.28)", color: "#fde68a", padding: "10px 12px", borderRadius: 8, fontSize: 12, display: "flex", gap: 10, alignItems: "center" }}>
                             <i className="bi bi-exclamation-triangle-fill" style={{ flexShrink: 0, fontSize: 14, color: "#f59e0b" }} />
@@ -404,7 +421,7 @@ export default function Saved() {
           {pending.length === 0 ? <div className="empty"><i className="bi bi-inbox" /> Nothing pending — crawl a collection first.</div> : pending.map((it, idx) => (
             <div key={idx} style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 10, background: "var(--surface)", display: "flex", gap: 8, alignItems: "center", marginBottom: 10 }}>
               <div style={{ flex: 1, fontSize: 12, wordBreak: "break-all" }}>{it.url}</div>
-              <span className="small" style={{ color: "var(--muted)" }}>{it.folder || ""}</span>
+              <span className="small" style={{ color: "var(--muted)" }}>{shownFolder(it.folder)}</span>
               <button className="btn btn-sm btn-outline-secondary" onClick={() => onRemovePending(it.url)}><i className="bi bi-x-lg" /></button>
             </div>
           ))}
@@ -418,7 +435,7 @@ export default function Saved() {
       <ConfirmModal
         open={confirmDeleteIdx !== null}
         title="Delete collection"
-        message={confirmDeleteIdx !== null && lists[confirmDeleteIdx] ? `Delete collection "${lists[confirmDeleteIdx].url}"${lists[confirmDeleteIdx].folder ? ` (folder: ${lists[confirmDeleteIdx].folder})` : ""}? This cannot be undone.` : "Delete this collection?"}
+        message={confirmDeleteIdx !== null && lists[confirmDeleteIdx] ? `Delete collection "${lists[confirmDeleteIdx].url}"${lists[confirmDeleteIdx].folder ? ` (folder: ${shownFolder(lists[confirmDeleteIdx].folder)})` : ""}? This cannot be undone.` : "Delete this collection?"}
         confirmLabel="Delete"
         danger
         onCancel={() => setConfirmDeleteIdx(null)}

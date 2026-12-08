@@ -114,11 +114,14 @@ function fileCategory(name) {
   return "other";
 }
 // "a/b/<code>.mp4" + real name "x.mp4" -> "a/b/x.mp4" (hidden-name files).
-function withRealName(rel, real) {
+// `dir`: the folder part as shown (hidden folders by real name), when the
+// server sent one (displayDir).
+function withRealName(rel, real, dir) {
   const r = String(rel || "");
-  if (!real) return r;
   const i = r.lastIndexOf("/");
-  return i === -1 ? String(real) : `${r.slice(0, i + 1)}${real}`;
+  const base = real ? String(real) : i === -1 ? r : r.slice(i + 1);
+  const folderPart = dir ? String(dir) : i === -1 ? "" : r.slice(0, i);
+  return folderPart ? `${folderPart}/${base}` : base;
 }
 function isPosterFile(name) {
   return /-poster\.(jpe?g|png|webp|avif|gif)$/i.test(String(name || ""));
@@ -203,6 +206,14 @@ export default function Media() {
   }, [customOrder]);
 
   const crumbs = folder ? folder.split("/").filter(Boolean) : [];
+  // Hidden (encrypted) folders have code names on disk; the listing sends the
+  // path as shown (real names while the vault is open) for the breadcrumbs.
+  const [folderDisplay, setFolderDisplay] = useState({ folder: "", shown: "" });
+  const crumbLabels = (() => {
+    if (!folder || folderDisplay.folder !== folder || !folderDisplay.shown) return crumbs;
+    const shown = folderDisplay.shown.split("/").filter(Boolean);
+    return shown.length === crumbs.length ? shown : crumbs;
+  })();
   // filtered/viewable and playlistItemsForView are assigned after playlist state (which defines activePlId etc.) to avoid TDZ
 
   const setParam = (k, v) => {
@@ -349,8 +360,8 @@ export default function Media() {
   // Encrypted files have a random code name on disk; the listing sends the
   // real one as `displayName` while the vault is unlocked (plan 041).
   const displayName = (it) => {
-    if (it && it._isPlaylistItem) return withRealName(it.rel || it.name, it.displayName).replace(/\//g, " > ");
-    return isFlat ? withRealName(it.rel || it.name, it.displayName).replace(/\//g, " > ") : (it.displayName || it.name);
+    if (it && it._isPlaylistItem) return withRealName(it.rel || it.name, it.displayName, it.displayDir).replace(/\//g, " > ");
+    return isFlat ? withRealName(it.rel || it.name, it.displayName, it.displayDir).replace(/\//g, " > ") : (it.displayName || it.name);
   };
   // Single-select model (plan 014): `?s=<base64url rowKey>` is the source of truth (single select only).
   // 1 click = select, double-click = open. Derived index follows the key across reloads.
@@ -637,7 +648,7 @@ export default function Media() {
     let base = list.filter((it) => {
       if (it.dir) return true;
       if (term) {
-        const hay = `${isFlat ? withRealName(it.rel || it.name, it.displayName) : it.displayName || it.name} ${it.name}`.toLowerCase();
+        const hay = `${isFlat ? withRealName(it.rel || it.name, it.displayName, it.displayDir) : it.displayName || it.name} ${it.name}`.toLowerCase();
         const hit = hay.includes(term);
         if (isNeg ? hit : !hit) return false;
       }
@@ -656,7 +667,7 @@ export default function Media() {
       const files = [];
       for (const it of base) (it.dir ? dirs : files).push(it);
       const col = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-      dirs.sort((a, b) => col.compare(a.name, b.name));
+      dirs.sort((a, b) => col.compare(a.displayName || a.name, b.displayName || b.name));
       if (customOrderMap.size) {
         const keyOf = (it) => (isFlat ? it.rel || it.name : it.name);
         const byDateDesc = (a, b) => createdMsOf(b) - createdMsOf(a);
@@ -688,7 +699,7 @@ export default function Media() {
         return 0;
       };
       files.sort((a, b) => (sortDir === "desc" ? -by(a, b) : by(a, b)));
-      dirs.sort((a, b) => col.compare(a.name, b.name));
+      dirs.sort((a, b) => col.compare(a.displayName || a.name, b.displayName || b.name));
       return [...dirs, ...files];
     }
     return base;
@@ -799,6 +810,7 @@ export default function Media() {
       if (seq !== loadSeqRef.current) return;
       if (!j.ok) throw new Error(j.error || "failed");
       loadCropsRef.current();
+      setFolderDisplay({ folder: f || "", shown: j.folderDisplay || "" });
       const fresh = (j.items || []).filter((it) => it.dir || !isPosterFile(it.displayName || it.name));
       const keyOf = (it) => (isFlat ? it.rel || it.name : it.name);
       if (clear) {
@@ -1935,6 +1947,35 @@ const collapseSpreadUnlessMember = (fid) => {
     pendingSelectRef.current = cameFrom;
     setSearchParams(ns);
   };
+  // Folders renamed under the page (Encrypt/Decrypt folder hides/restores
+  // names): moves arrive deepest first, each `from` in the paths of the moment.
+  useEffect(() => {
+    const seenJobs = new Set();
+    const onMoved = (ev) => {
+      const d = (ev && ev.detail) || {};
+      if (d.jobId != null) { if (seenJobs.has(d.jobId)) return; seenJobs.add(d.jobId); }
+      const moves = d.moves || [];
+      setSearchParams((prev) => {
+        const raw = prev.get("f");
+        const cur = raw != null ? decB64(raw) : prev.get("folder") || "";
+        if (!cur) return prev;
+        let next = cur;
+        for (const m of moves) {
+          if (!m || !m.from) continue;
+          if (next === m.from) next = m.to;
+          else if (next.startsWith(`${m.from}/`)) next = `${m.to}${next.slice(m.from.length)}`;
+        }
+        if (next === cur) return prev;
+        const ns = new URLSearchParams(prev);
+        ns.set("f", encB64(next));
+        ns.delete("folder");
+        ns.delete("s");
+        return ns;
+      }, { replace: true });
+    };
+    window.addEventListener("schlorp:folders-moved", onMoved);
+    return () => window.removeEventListener("schlorp:folders-moved", onMoved);
+  }, [setSearchParams]);
   const goCrumb = (idx) => {
     setMenuOpen(false);
     const nf = crumbs.slice(0, idx + 1).join("/");
@@ -2425,8 +2466,8 @@ const collapseSpreadUnlessMember = (fid) => {
         <i className="bi bi-folder-fill" style={{ fontSize: 24, color: "#f59e0b", flex: "0 0 auto" }} />
         <span style={{ flex: 1, fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayName(it)}</span>
         <span className="playlist-chip-actions" style={{ display: "flex", gap: 2, position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", opacity: hoveredFolderKey === rowKey(it) || selected ? 1 : 0, transition: "opacity .15s", background: "var(--surface-2)", paddingLeft: 6 }}>
-          <button data-testid={`folder-chip-edit-${rowKey(it)}`} title="Rename" onClick={(e) => { e.stopPropagation(); setPromptState({ open: true, id: `folder:${it.name}`, value: it.name }); }} style={{ background: "none", border: 0, padding: 4, cursor: "pointer", color: "var(--muted)" }}><i className="bi bi-pencil" /></button>
-          <button data-testid={`folder-chip-delete-${rowKey(it)}`} title="Delete folder" onClick={(e) => { e.stopPropagation(); setFolderDel({ name: it.name, phase: 1 }); }} style={{ background: "none", border: 0, padding: 4, cursor: "pointer", color: "#f87171" }}><i className="bi bi-trash" /></button>
+          <button data-testid={`folder-chip-edit-${rowKey(it)}`} title="Rename" onClick={(e) => { e.stopPropagation(); setPromptState({ open: true, id: `folder:${it.name}`, value: it.displayName || it.name }); }} style={{ background: "none", border: 0, padding: 4, cursor: "pointer", color: "var(--muted)" }}><i className="bi bi-pencil" /></button>
+          <button data-testid={`folder-chip-delete-${rowKey(it)}`} title="Delete folder" onClick={(e) => { e.stopPropagation(); setFolderDel({ name: it.name, label: it.displayName || it.name, phase: 1 }); }} style={{ background: "none", border: 0, padding: 4, cursor: "pointer", color: "#f87171" }}><i className="bi bi-trash" /></button>
         </span>
       </div>
     );
@@ -4047,7 +4088,10 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           if (isOsFileDrag(e)) return; // let the page-level handler upload them
           e.preventDefault(); e.stopPropagation();
           e.currentTarget.style.outline = pileOutline;
-          if (dragKeysRef.current && dragKeysRef.current.length) {
+          // Files (one or a selected block) carry x-schlorp-stack and always
+          // join the pile; only a dragged pile (no x-schlorp-stack) reorders.
+          const isFileDrag = Array.from(e.dataTransfer.types || []).includes("application/x-schlorp-stack");
+          if (!isFileDrag && dragKeysRef.current && dragKeysRef.current.length) {
             // Reorder: drop the dragged pile block before/after this pile.
             const r = e.currentTarget.getBoundingClientRect();
             const after = (e.clientX - r.left) > r.width / 2;
@@ -4968,7 +5012,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
     if (entry.kind === "folder" || (entry.kind === "file" && !entry.it)) {
       if (inPlaylistView) return null;
       const dirKey = entry.kind === "folder" ? (folder ? `${folder}/${entry.it.name}` : entry.it.name) : folder;
-      const label = entry.kind === "folder" ? entry.it.name : folder ? folder.split("/").pop() : "Media";
+      const label = entry.kind === "folder" ? entry.it.displayName || entry.it.name : folder ? crumbLabels[crumbLabels.length - 1] || folder.split("/").pop() : "Media";
       // Whole-folder jobs are recursive (and at the root: the entire library),
       // so they ask first.
       const askFolder = (verb) => window.confirm(dirKey
@@ -5054,7 +5098,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         {!inPlaylistView && crumbs.map((c, i) => (
           <span key={i} data-testid={`media-breadcrumb-${c}`} style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ color: "var(--muted)" }}>/</span>
-            <button className="btn btn-sm btn-outline-secondary" {...(i < crumbs.length - 1 ? folderDropProps(`crumb:${i}`, crumbs.slice(0, i + 1).join("/"), c) : {})} style={dropRing(`crumb:${i}`) || undefined} onClick={() => goCrumb(i)}>{c}</button>
+            <button className="btn btn-sm btn-outline-secondary" {...(i < crumbs.length - 1 ? folderDropProps(`crumb:${i}`, crumbs.slice(0, i + 1).join("/"), crumbLabels[i] || c) : {})} style={dropRing(`crumb:${i}`) || undefined} onClick={() => goCrumb(i)}>{crumbLabels[i] || c}</button>
           </span>
         ))}
         {inPlaylistView && activePlaylist && (
@@ -5335,7 +5379,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
                         <div data-testid="media-row-name" style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0, marginLeft: "5px", ...(it.dir ? { gridColumn: "1 / span 2" } : {}) }}>
                           <i className={`bi ${it.dir ? "bi-folder-fill" : catIcon[fileCategory(it.displayName || it.name)]}`} style={{ color: it.dir ? "#f59e0b" : "var(--accent)", display: "grid", placeItems: "center", width: 18, height: 18, fontSize: 14, lineHeight: 1, flex: "0 0 auto", transform: "translateY(1px)" }} />{!it.dir && !it.locked && vaultOn && <i data-testid="media-row-lock" data-locked={it.locked ? "true" : "false"} className={`bi ${it.locked ? "bi-lock-fill" : "bi-unlock"}`} title={it.locked ? "Encrypted — opens only in this panel" : "Not encrypted"} style={{ color: it.locked ? "#10b981" : "var(--muted)", fontSize: 12, flex: "0 0 auto", marginLeft: -4, opacity: it.locked ? 1 : 0.7 }} />}
                           {it.dir ? (
-                            <button data-testid="media-row-open-folder" onClick={(e) => { e.stopPropagation(); tapItem(it); }} onDoubleClick={(e) => { e.stopPropagation(); openItem(it); }} title={`${it.name} — click to select, double-click to open`} style={{ background: "none", border: 0, color: "var(--text)", fontWeight: 600, textAlign: "left", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0, maxWidth: "100%", userSelect: "none", WebkitUserSelect: "none" }}>{it.name}</button>
+                            <button data-testid="media-row-open-folder" onClick={(e) => { e.stopPropagation(); tapItem(it); }} onDoubleClick={(e) => { e.stopPropagation(); openItem(it); }} title={`${displayName(it)} — click to select, double-click to open`} style={{ background: "none", border: 0, color: "var(--text)", fontWeight: 600, textAlign: "left", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0, maxWidth: "100%", userSelect: "none", WebkitUserSelect: "none" }}>{displayName(it)}</button>
                           ) : (
                             <button data-testid="media-row-open-file" onClick={(e) => { e.stopPropagation(); tapItem(it); }} onDoubleClick={(e) => { e.stopPropagation(); openItem(it); }} title={`${displayName(it)} — click to select, double-click to open`} style={{ background: "none", border: 0, color: "var(--text)", fontWeight: 500, textAlign: "left", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: 0, minWidth: 0, maxWidth: "100%", userSelect: "none", WebkitUserSelect: "none" }}>{displayName(it)}</button>
                           )}
@@ -5410,7 +5454,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
       <PromptModal
         open={promptState.open}
         title={(() => { const i = String(promptState.id || ""); return i === "newfolder" ? "Create folder" : i.startsWith("stack:") ? "Rename stack" : i.startsWith("folder:") ? "Rename folder" : "Rename playlist"; })()}
-        message={(() => { const i = String(promptState.id || ""); return i === "newfolder" ? `Create a new folder inside "${folder || "Media"}"` : i.startsWith("stack:") ? `Enter a new name for "${folderStacks.find((s) => s.id === i.slice(6))?.name || ""}"` : i.startsWith("folder:") ? `Enter a new name for "${i.slice(7)}"` : `Enter new name for "${playlists.find((p) => p.id === promptState.id)?.name || ""}"`; })()}
+        message={(() => { const i = String(promptState.id || ""); return i === "newfolder" ? `Create a new folder inside "${folder || "Media"}"` : i.startsWith("stack:") ? `Enter a new name for "${folderStacks.find((s) => s.id === i.slice(6))?.name || ""}"` : i.startsWith("folder:") ? `Enter a new name for "${(items.find((x) => x.dir && x.name === i.slice(7)) || {}).displayName || i.slice(7)}"` : `Enter new name for "${playlists.find((p) => p.id === promptState.id)?.name || ""}"`; })()}
         defaultValue={promptState.value}
         placeholder={(() => { const i = String(promptState.id || ""); return i === "newfolder" ? "Folder name" : i.startsWith("stack:") ? "Stack name" : i.startsWith("folder:") ? "Folder name" : "Playlist name"; })()}
         onCancel={() => setPromptState({ open: false, id: null, value: "" })}
@@ -5487,8 +5531,8 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           const it = e.it;
           return { cropped: !!cropOf(it), onCrop: () => { setCropOnOpenKey(rowKey(it)); openItem(it); }, onRevert: () => saveCrop(it, null) };
         })()}
-        onRenameFolder={() => { const e = ctxMenu && ctxMenu.entry; if (e && e.kind === "folder" && e.it) setPromptState({ open: true, id: `folder:${e.it.name}`, value: e.it.name }); }}
-        onDeleteFolder={() => { const e = ctxMenu && ctxMenu.entry; if (e && e.kind === "folder" && e.it) setFolderDel({ name: e.it.name, phase: 1 }); }}
+        onRenameFolder={() => { const e = ctxMenu && ctxMenu.entry; if (e && e.kind === "folder" && e.it) setPromptState({ open: true, id: `folder:${e.it.name}`, value: e.it.displayName || e.it.name }); }}
+        onDeleteFolder={() => { const e = ctxMenu && ctxMenu.entry; if (e && e.kind === "folder" && e.it) setFolderDel({ name: e.it.name, label: e.it.displayName || e.it.name, phase: 1 }); }}
         onClose={() => setCtxMenu(null)}
         onGotoFile={() => {
           const entry = ctxMenu && ctxMenu.entry;
@@ -5665,16 +5709,16 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
       <ConfirmModal
         open={!!folderDel && folderDel.phase === 1}
         title="Delete folder"
-        message={folderDel ? `Delete folder "${folderDel.name}"? All files inside it will be removed.` : ""}
+        message={folderDel ? `Delete folder "${folderDel.label || folderDel.name}"? All files inside it will be removed.` : ""}
         confirmLabel="Delete"
         danger
         onCancel={() => setFolderDel(null)}
-        onConfirm={() => setFolderDel({ name: folderDel.name, phase: 2 })}
+        onConfirm={() => setFolderDel({ ...folderDel, phase: 2 })}
       />
       <ConfirmModal
         open={!!folderDel && folderDel.phase === 2}
         title="Are you really sure?"
-        message={folderDel ? `This permanently deletes "${folderDel.name}" and ALL files inside it. This cannot be undone.` : ""}
+        message={folderDel ? `This permanently deletes "${folderDel.label || folderDel.name}" and ALL files inside it. This cannot be undone.` : ""}
         confirmLabel="Delete forever"
         danger
         onCancel={() => setFolderDel(null)}

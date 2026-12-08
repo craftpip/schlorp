@@ -197,6 +197,11 @@ export function useMediaTasks({ onFilesChanged } = {}) {
       setLockJob(job || null);
       if (!job || job.status !== "running") {
         stopPoll();
+        // Encrypt/Decrypt folder renamed folders (hidden names): an open page
+        // inside one follows it to the new path.
+        if (job && Array.isArray(job.dirMoves) && job.dirMoves.length) {
+          try { window.dispatchEvent(new CustomEvent("schlorp:folders-moved", { detail: { jobId: job.id, moves: job.dirMoves } })); } catch {}
+        }
         notifyChanged(100);
         refreshVault();
       } else if (job.done - lastDoneRef.current >= 40) {

@@ -162,7 +162,8 @@ export default function Dashboard() {
   useEffect(() => {
     fetch("/api/media").then((r) => r.json()).then((j) => {
       if (j.ok && Array.isArray(j.items)) {
-        const dirs = j.items.filter((it) => it.dir).map((it) => it.name);
+        // Hidden (encrypted) folders: offered by real name, sent by code name.
+        const dirs = j.items.filter((it) => it.dir).map((it) => ({ name: it.name, shown: it.displayName || it.name }));
         setFolderOptions(dirs);
       }
     }).catch(() => {});
@@ -178,13 +179,31 @@ export default function Dashboard() {
   const done = completed.filter((i) => i.status === "done").length;
   const pct = total ? Math.round((done / Math.max(1, total)) * 100) : 0;
 
+  // A typed top-level folder that is a hidden folder's real name → its code name.
+  const folderForServer = (f) => {
+    const segs = String(f || "").split("/");
+    const hit = segs[0] && folderOptions.find((d) => d.shown !== d.name && d.shown === segs[0].trim());
+    if (hit) segs[0] = hit.name;
+    return segs.join("/");
+  };
+  // Queue entries store folder paths; hidden folders are shown by real name.
+  const [shownPaths, setShownPaths] = useState({});
+  useEffect(() => {
+    const want = [...new Set([...active, ...completed].map((it) => String(it.folder || "")).filter((f) => f && /[a-z0-9]{16}/.test(f) && !(f in shownPaths)))];
+    if (!want.length) return;
+    let cancelled = false;
+    fetch("/api/media/display-paths", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paths: want }) })
+      .then((r) => r.json()).then((j) => { if (!cancelled && j && j.ok && j.paths) setShownPaths((m) => ({ ...m, ...j.paths })); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [active, completed, shownPaths]);
   const onAdd = async (e) => {
     e.preventDefault();
     const list = urls.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     if (!list.length) { setErr("Add at least one URL"); return; }
     setErr(""); setBusy(true);
     try {
-      await add(list, folder, maxQuality || null, account || null);
+      await add(list, folderForServer(folder), maxQuality || null, account || null);
       setUrls("");
     } catch (ex) { setErr(ex.message); }
     finally { setBusy(false); }
@@ -206,7 +225,7 @@ export default function Dashboard() {
                 <label className="form-label"><i className="bi bi-folder2" /> Folder</label>
                 <input className="form-control" type="text" list="folder-list" placeholder="e.g. instagram / favorites" value={folder} onChange={(e) => setFolder(e.target.value)} />
                 <datalist id="folder-list">
-                  {folderOptions.map((n) => <option key={n} value={n} />)}
+                  {folderOptions.map((d) => <option key={d.name} value={d.shown} />)}
                 </datalist>
               </div>
               <div className="col dash-field" style={{ flex: "1 1 0", minWidth: 110 }}>
@@ -318,7 +337,7 @@ export default function Dashboard() {
                   <div style={{ fontWeight: 600, fontSize: 13, marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={deriveTitle(it.url, it.fileName || it.filePath)}>{deriveTitle(it.url, it.fileName || it.filePath)}</div>
                   <div className="queue-url" style={{ marginTop: 2, fontSize: 11, color: "var(--faint)" }}>{it.url}</div>
                   <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4, display: "flex", gap: 12, flexWrap: "wrap" }}>
-                    <span><i className="bi bi-folder2" /> {it.folder || "—"}</span>
+                    <span><i className="bi bi-folder2" /> {(it.folder && shownPaths[it.folder]) || it.folder || "—"}</span>
                     <span><i className="bi bi-person-circle" /> {it.account || "default"}</span>
                     <span><i className="bi bi-badge-hd" /> {it.maxQuality ? `${it.maxQuality}p` : "best"}</span>
                     {it.createdAt && <span title={`Added ${new Date(it.createdAt).toLocaleString()}`}><i className="bi bi-clock" /> Added {fmtAdded(it.createdAt)}</span>}

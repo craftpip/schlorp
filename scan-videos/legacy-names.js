@@ -75,8 +75,10 @@ async function adoptLegacyStackFile(dir, name) {
   }
 }
 
+// Server bookkeeping files inside media/ that are never listed or served:
+// the vault copy and a hidden folder's sealed real name (media-dirnames.js).
 function isHiddenMetaName(name) {
-  return /^\.(schlorp|xdl)-vault\.json$/.test(String(name || ""));
+  return /^\.(schlorp|xdl)-vault\.json$/.test(String(name || "")) || String(name || "") === ".schlorp-dirname";
 }
 
 module.exports = {
