@@ -20,10 +20,15 @@ import { cropCoverStyle } from "../lib/cropImage.js";
 import { setDragOutData, prefetchDragLink, isDragOutImage } from "../lib/dragOut.js";
 
 const ROT_STORE_KEY = "schlorp_viewer_rotations";
+// Parsed once per change of the stored string: this runs for every tile on
+// every render, and re-parsing the whole map each time added up.
+let rotCache = { raw: null, map: {} };
 function readMediaRotation(fp) {
   if (!fp) return 0;
   try {
-    const map = JSON.parse(localStorage.getItem(ROT_STORE_KEY) || "{}");
+    const raw = localStorage.getItem(ROT_STORE_KEY) || "{}";
+    if (raw !== rotCache.raw) rotCache = { raw, map: JSON.parse(raw) };
+    const map = rotCache.map;
     const v = Number(map[fp]);
     return v === 90 || v === 180 || v === 270 ? v : 0;
   } catch { return 0; }
@@ -429,7 +434,9 @@ export default function Media() {
     for (const pl of playlists) for (const k of pl.items || []) s.add(k);
     return s;
   }, [playlists]);
-  const playlistItemsForView = (() => {
+  // Memoized: a new array every render would recompute everything built on
+  // `filtered` (layout, piles, timeline) on every click/selection/drag.
+  const playlistItemsForView = useMemo(() => {
     if (!activePlId || !playlistDetail || !Array.isArray(playlistDetail.items)) return null;
     return playlistDetail.items.filter((it) => !it.missing).map((it) => {
       const key = it.key;
@@ -449,7 +456,7 @@ export default function Media() {
         _isPlaylistItem: true,
       };
     });
-  })();
+  }, [activePlId, playlistDetail]);
   const inPlaylistView = !!activePlId;
   // Stacks (016): per-folder pile state + grid-only multi-select. Stacks only
   // apply to non-playlist grid views; list view stays flat single-select.
@@ -679,10 +686,15 @@ export default function Media() {
     }
     return base;
   };
-  const filtered = (() => {
+  // Memoized on exactly what applyViewOrder reads. Rebuilt on every render it
+  // was a new array each time, so every memo below (piles, tile widths, row
+  // layout, timeline, virtual window) recomputed over ALL files on each click,
+  // Shift-select and drag — the grid lagged with ~500+ files.
+  const filtered = useMemo(() => {
     const base = inPlaylistView && playlistItemsForView ? playlistItemsForView : items;
     return applyViewOrder(base);
-  })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, playlistItemsForView, inPlaylistView, filter, type, sort, sortDir, isFlat, customOrderMap, createdMsCache, folder]);
   // Pile grouping, independent of the measured grid width: a stack with 2+
   // visible members collapses into ONE cell that takes the slot of its first
   // member, and the other members' slots disappear. Shared by the grid
