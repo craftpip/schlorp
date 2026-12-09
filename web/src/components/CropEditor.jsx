@@ -60,22 +60,44 @@ export default function CropEditor({ src, crop, onApply, onCancel }) {
     return { w: Math.max(1, nat.w * s), h: Math.max(1, nat.h * s) };
   })();
 
+  const coarse = (() => { try { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); } catch { return false; } })();
   const pointAt = (e) => {
     const b = boxRef.current.getBoundingClientRect();
     return { x: clamp01((e.clientX - b.left) / b.width), y: clamp01((e.clientY - b.top) / b.height), bw: b.width, bh: b.height };
   };
+  // Nearest handle to the pointer within `radius` screen px (fingers rarely
+  // land on the dot itself). Corners win ties over edge middles.
+  const nearestHandle = (e, radius) => {
+    const b = boxRef.current.getBoundingClientRect();
+    const r = rectRef.current;
+    let best = null, bestD = radius;
+    for (const [id, fx, fy] of HANDLES) {
+      const hx = b.left + (r.x + r.w * fx) * b.width;
+      const hy = b.top + (r.y + r.h * fy) * b.height;
+      const d = Math.hypot(e.clientX - hx, e.clientY - hy) - (id.length === 2 ? 4 : 0);
+      if (d <= bestD) { best = id; bestD = d; }
+    }
+    return best;
+  };
+  // Pointer handlers sit on the whole area around the image, so a handle on
+  // the image's edge can be grabbed from outside it too.
   const onDown = (e) => {
     if (e.button != null && e.button !== 0) return;
     if (!boxRef.current) return;
     e.preventDefault();
     const p = pointAt(e);
     const r = rectRef.current;
-    const handle = e.target && e.target.getAttribute ? e.target.getAttribute("data-handle") : null;
+    const touch = coarse || e.pointerType === "touch" || e.pointerType === "pen";
+    const handle = (e.target && e.target.getAttribute ? e.target.getAttribute("data-handle") : null) || nearestHandle(e, touch ? 40 : 14);
     const inside = p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+    // Grabbed near (not on) a handle: keep that offset so the edge doesn't
+    // jump under the finger.
+    const hf = handle && HANDLES.find((h) => h[0] === handle);
+    const off = hf ? { x: r.x + r.w * hf[1] - p.x, y: r.y + r.h * hf[2] - p.y } : { x: 0, y: 0 };
     dragRef.current = handle
-      ? { mode: handle, start: p, rect: r }
+      ? { mode: handle, start: p, rect: r, off }
       : inside && !isFullCrop(r) ? { mode: "move", start: p, rect: r } : { mode: "new", start: p, rect: r };
-    try { boxRef.current.setPointerCapture(e.pointerId); } catch {}
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
   };
   const onMove = (e) => {
     const d = dragRef.current;
@@ -98,19 +120,20 @@ export default function CropEditor({ src, crop, onApply, onCancel }) {
       return;
     }
     let l = r0.x, t = r0.y, r = r0.x + r0.w, b = r0.y + r0.h;
-    if (d.mode.includes("w")) l = Math.min(p.x, r - minW);
-    if (d.mode.includes("e")) r = Math.max(p.x, l + minW);
-    if (d.mode.includes("n")) t = Math.min(p.y, b - minH);
-    if (d.mode.includes("s")) b = Math.max(p.y, t + minH);
+    const hx = clamp01(p.x + (d.off ? d.off.x : 0)), hy = clamp01(p.y + (d.off ? d.off.y : 0));
+    if (d.mode.includes("w")) l = Math.min(hx, r - minW);
+    if (d.mode.includes("e")) r = Math.max(hx, l + minW);
+    if (d.mode.includes("n")) t = Math.min(hy, b - minH);
+    if (d.mode.includes("s")) b = Math.max(hy, t + minH);
     setRect({ x: clamp01(l), y: clamp01(t), w: Math.min(1, r - l), h: Math.min(1, b - t) });
   };
   const onUp = (e) => {
     dragRef.current = null;
-    try { boxRef.current.releasePointerCapture(e.pointerId); } catch {}
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
   };
 
-  const coarse = (() => { try { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); } catch { return false; } })();
-  const hs = coarse ? 30 : 16; // handle hit size
+  const hs = coarse ? 44 : 16; // handle hit size
+  const dot = coarse ? 18 : 10; // drawn handle size
   const pxW = nat ? Math.max(1, Math.round(rect.w * nat.w)) : 0;
   const pxH = nat ? Math.max(1, Math.round(rect.h * nat.h)) : 0;
   const full = isFullCrop(rect);
@@ -127,10 +150,11 @@ export default function CropEditor({ src, crop, onApply, onCancel }) {
         <span style={{ flex: 1 }} />
         {nat && <span data-testid="crop-size" style={{ color: "rgba(255,255,255,.75)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{pxW} × {pxH}</span>}
       </div>
-      <div ref={stageRef} style={{ flex: 1, minHeight: 0, margin: "0 18px", position: "relative", display: "grid", placeItems: "center", overflow: "hidden" }}>
+      <div data-testid="crop-area" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        style={{ flex: 1, minHeight: 0, display: "flex", padding: coarse ? "16px 26px" : "0 18px", overflow: "hidden", touchAction: "none" }}>
+      <div ref={stageRef} style={{ flex: 1, minWidth: 0, minHeight: 0, position: "relative", display: "grid", placeItems: "center" }}>
         <div ref={boxRef} data-testid="crop-box"
-          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-          style={{ position: "relative", width: box ? box.w : 0, height: box ? box.h : 0, touchAction: "none", cursor: "crosshair", overflow: "hidden" }}>
+          style={{ position: "relative", width: box ? box.w : 0, height: box ? box.h : 0, touchAction: "none", cursor: "crosshair" }}>
           <img data-testid="crop-original" src={src} alt="" draggable={false}
             onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", display: "block", pointerEvents: "none" }} />
@@ -142,12 +166,13 @@ export default function CropEditor({ src, crop, onApply, onCancel }) {
               {HANDLES.map(([id, fx, fy]) => (
                 <span key={id} data-handle={id} data-testid={`crop-handle-${id}`}
                   style={{ position: "absolute", left: `calc(${fx * 100}% - ${hs / 2}px)`, top: `calc(${fy * 100}% - ${hs / 2}px)`, width: hs, height: hs, display: "grid", placeItems: "center", cursor: CURSOR[id], touchAction: "none" }}>
-                  <span style={{ width: 10, height: 10, background: "#fff", border: "1px solid rgba(0,0,0,.6)", borderRadius: 2, pointerEvents: "none" }} />
+                  <span style={{ width: dot, height: dot, background: "#fff", border: "1px solid rgba(0,0,0,.6)", borderRadius: coarse ? "50%" : 2, boxShadow: coarse ? "0 0 0 2px rgba(0,0,0,.35)" : "none", pointerEvents: "none" }} />
                 </span>
               ))}
             </div>
           )}
         </div>
+      </div>
       </div>
       <div style={{ padding: "12px 14px", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", flex: "0 0 auto" }}>
         {crop && (
