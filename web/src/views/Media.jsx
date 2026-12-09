@@ -553,7 +553,7 @@ export default function Media() {
     for (const el of gridEl.querySelectorAll('[data-testid="media-tile-pile"]')) {
       if (el.getAttribute('data-filename') !== stackId) continue;
       rects = new Map();
-      for (const tile of el.querySelectorAll('[data-testid="media-tile-file"]')) {
+      for (const tile of el.querySelectorAll('[data-testid="media-tile-file"], [data-testid="media-pile-edge"]')) {
         const key = tile.getAttribute('data-filename');
         if (!key) continue;
         const r = tile.getBoundingClientRect();
@@ -4143,9 +4143,14 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         {pileDropSide && (
           <div style={{ position: "absolute", top: 0, bottom: 0, [pileDropSide]: -3, width: 4, borderRadius: 2, background: "var(--accent)", zIndex: 10, pointerEvents: "none" }} />
         )}
+        {/* Only the top card is a real tile; the cards behind it show just a
+            PEEK-wide edge, so they are plain blocks — no <img>, no thumbnail
+            requests, no tile machinery for files nobody can see. */}
         {members.map((m, i) => (
           <div key={rowKey(m)} style={{ marginLeft: i === 0 ? 0 : -shift, zIndex: members.length - i, pointerEvents: "none", flex: "0 0 auto" }}>
-            {renderTile(m, i, memberW, GRID_TARGET_H)}
+            {i === 0 ? renderTile(m, i, memberW, GRID_TARGET_H) : (
+              <div data-testid="media-pile-edge" data-filename={rowKey(m)} style={{ width: memberW, height: GRID_TARGET_H, borderRadius: 10, background: "var(--surface-2)", boxShadow: "inset -1px 0 0 rgba(255,255,255,.08), -2px 0 4px rgba(0,0,0,.35)" }} />
+            )}
           </div>
         ))}
         {/* Drag source (see DRAG_LAYER_STYLE): above the members, so Chrome never paints their photos for a drag. */}
