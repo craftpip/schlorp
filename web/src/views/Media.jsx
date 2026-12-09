@@ -3716,11 +3716,21 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         const k = (el.getAttribute("data-testid") === "media-tile-pile" ? "pile:" : "") + el.getAttribute("data-filename");
         st.seen.set(k, { l: rc.left + window.scrollX, t: rc.top + window.scrollY, r: rc.right + window.scrollX, b: rc.bottom + window.scrollY, el });
       }
-      st.hits = new Set();
+      // Like selecting text: everything from the first cell the box touches
+      // to the last one, in grid order — the cells in between count too.
+      let lo = Infinity, hi = -1;
       for (const [k, g] of st.seen) {
-        const hit = g.l < r && g.r > l && g.t < b && g.b > t;
-        if (hit) st.hits.add(k);
-        if (g.el.isConnected) { if (hit) g.el.setAttribute("data-rsel", "1"); else g.el.removeAttribute("data-rsel"); }
+        if (!(g.l < r && g.r > l && g.t < b && g.b > t)) continue;
+        const i = st.order.get(k);
+        if (i == null) continue;
+        if (i < lo) lo = i;
+        if (i > hi) hi = i;
+      }
+      st.hits = new Set(hi >= 0 ? st.orderList.slice(lo, hi + 1) : []);
+      for (const g of st.seen.values()) {
+        if (!g.el.isConnected) continue;
+        const k = (g.el.getAttribute("data-testid") === "media-tile-pile" ? "pile:" : "") + g.el.getAttribute("data-filename");
+        if (st.hits.has(k)) g.el.setAttribute("data-rsel", "1"); else g.el.removeAttribute("data-rsel");
       }
       if (dy) raf = requestAnimationFrame(update);
     };
@@ -3746,7 +3756,9 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
       if (e.button !== 2 || e.pointerType !== "mouse" || !rselLiveRef.current.enabled) return;
       const root = e.target && e.target.closest && e.target.closest('[data-testid="media-grid-files"]');
       if (!root) return;
-      st = { x0: e.clientX, y0: e.clientY, px0: e.clientX + window.scrollX, py0: e.clientY + window.scrollY, cx: e.clientX, cy: e.clientY, active: false, additive: e.ctrlKey || e.metaKey || e.shiftKey, root, seen: new Map(), hits: new Set(), ctx: null };
+      const orderList = (rselLiveRef.current.gridVisible || []).map((ve) => (ve.kind === "pile" ? `pile:${ve.stackId}` : ve.key));
+      const order = new Map(orderList.map((k, i) => [k, i]));
+      st = { x0: e.clientX, y0: e.clientY, px0: e.clientX + window.scrollX, py0: e.clientY + window.scrollY, cx: e.clientX, cy: e.clientY, active: false, additive: e.ctrlKey || e.metaKey || e.shiftKey, root, seen: new Map(), hits: new Set(), ctx: null, order, orderList };
     };
     const onMove = (e) => {
       if (!st) return;
