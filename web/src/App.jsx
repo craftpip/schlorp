@@ -2,6 +2,13 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useEffect, useState } from "react";
 import PatternPad from "./components/PatternPad.jsx";
 import SameNamePrompt from "./components/SameNamePrompt.jsx";
+import BlobGame from "./components/decoy/BlobGame.jsx";
+import SlurpStack from "./components/decoy/SlurpStack.jsx";
+import NoodleGame from "./components/decoy/NoodleGame.jsx";
+
+// Logged-out decoys: the Memo to-do page and three small games.
+const DECOY_TABS = [["memo", "Memo", "bi-check2-square"], ["blob", "Schlorp the Blob", "bi-circle-fill"], ["stack", "Slurp Stack", "bi-cup-straw"], ["noodle", "Noodle Schlorp", "bi-bezier2"]];
+const DECOY_TITLES = { memo: "Memo", blob: "Schlorp the Blob", stack: "Slurp Stack", noodle: "Noodle Schlorp" };
 import SetupWizard, { setupSkipped } from "./components/SetupWizard.jsx";
 import { usePlaylists } from "./store/PlaylistsContext.jsx";
 
@@ -40,6 +47,8 @@ export default function App() {
   const [loginTab, setLoginTab] = useState("password");
   const [hasFlagged, setHasFlagged] = useState(false);
   const [footerClicks, setFooterClicks] = useState(0);
+  const [decoyTab, setDecoyTabState] = useState(() => { try { const v = localStorage.getItem("schlorp_decoy_tab"); return DECOY_TITLES[v] ? v : "memo"; } catch { return "memo"; } });
+  const setDecoyTab = (v) => { setDecoyTabState(v); try { localStorage.setItem("schlorp_decoy_tab", v); } catch {} };
 
   // --- Memo decoy: polished todo (localStorage only, looks real) ---
   const TODO_DEFAULTS = [
@@ -117,8 +126,8 @@ export default function App() {
     }).catch(() => setAuth({ checking: false, protected: true, authed: false }));
   }, []);
   useEffect(() => {
-    document.title = "Memo";
-  }, [auth.protected, auth.authed]);
+    document.title = auth.protected && !auth.authed ? DECOY_TITLES[decoyTab] || "Memo" : "Memo";
+  }, [auth.protected, auth.authed, decoyTab]);
   const doLogin = async (e) => {
     e.preventDefault(); setPwErr("");
     const r = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw }) });
@@ -293,6 +302,16 @@ export default function App() {
     return (
       <div className="decoy-shell" style={{ minHeight: "100vh", background: "var(--bg)", display: "flex", justifyContent: "center", padding: "24px 16px" }}>
         <div className="decoy-pane" style={{ width: "100%", maxWidth: 720, padding: "0 18px", boxSizing: "border-box" }}>
+          {/* Decoy tabs (for now: try each decoy). Login stays on Ctrl+Shift+L everywhere. */}
+          <div data-testid="decoy-tabs" style={{ display: "flex", gap: 6, marginBottom: 16, flexWrap: "wrap" }}>
+            {DECOY_TABS.map(([k, label, icon]) => (
+              <button key={k} type="button" data-testid={`decoy-tab-${k}`} className={`btn btn-sm ${decoyTab === k ? "btn-primary" : "btn-outline-secondary"}`} style={{ borderRadius: 99, fontSize: 12, padding: "5px 12px" }} onClick={() => setDecoyTab(k)}><i className={`bi ${icon}`} /> {label}</button>
+            ))}
+          </div>
+          {decoyTab === "blob" && <BlobGame />}
+          {decoyTab === "stack" && <SlurpStack />}
+          {decoyTab === "noodle" && <NoodleGame />}
+          {decoyTab === "memo" && (<>
           <div className="decoy-header" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20, paddingTop: 4 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, cursor: "default", userSelect: "none" }} title="Memo">
               <span style={{ width: 32, height: 32, borderRadius: 9, background: "linear-gradient(135deg,#6366f1,#8b5cf6)", display: "grid", placeItems: "center", color: "#fff", fontSize: 14 }}><i className="bi bi-check2-square" /></span>
@@ -534,6 +553,8 @@ export default function App() {
             <span style={{ margin: "0 8px", opacity: .4 }}>·</span>
             <span style={{ cursor: "default" }}>Privacy</span>
           </div>
+
+          </>)}
 
           {showLogin && (
             <div onClick={() => { setShowLogin(false); setPwErr(""); }} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.45)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 50 }}>
