@@ -45,6 +45,18 @@ export default function NoodleGame() {
   const pathRef = useRef(path);
   pathRef.current = path;
   const gridRef = useRef(null);
+  // Board sized from the space the screen gives the game.
+  const areaRef = useRef(null);
+  const [boardPx, setBoardPx] = useState(360);
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return undefined;
+    const fit = () => setBoardPx(Math.max(160, Math.floor(Math.min(el.clientWidth - 20, el.clientHeight - 20, 900))));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const draggingRef = useRef(false);
 
   useEffect(() => { setPath([puzzle.start]); }, [puzzle]);
@@ -80,12 +92,12 @@ export default function NoodleGame() {
   };
 
   const n = puzzle.n;
-  const cellPx = `min(${Math.floor(84 / n)}vw, ${Math.floor(400 / n)}px)`;
+  const cellPx = `${Math.floor(boardPx / n)}px`;
   const pts = path.map(([x, y]) => `${x + 0.5},${y + 0.5}`).join(" ");
   const head = path[path.length - 1];
 
   return (
-    <div data-testid="decoy-noodle">
+    <div data-testid="decoy-noodle" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, fontSize: 13, color: "var(--muted)" }}>
         <span>Level <strong style={{ color: "var(--text)" }}>{level}</strong></span>
         <span><strong style={{ color: "var(--text)" }}>{path.length}</strong> / {puzzle.total} squares</span>
@@ -93,7 +105,7 @@ export default function NoodleGame() {
         <button type="button" className="btn btn-sm btn-outline-secondary" disabled={path.length < 2 || won} onClick={() => setPath((p) => (p.length > 1 ? p.slice(0, -1) : p))}><i className="bi bi-arrow-90deg-left" /> Undo</button>
         <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setPath([puzzle.start])}><i className="bi bi-arrow-counterclockwise" /> Restart</button>
       </div>
-      <div style={{ display: "flex", justifyContent: "center" }}>
+      <div ref={areaRef} style={{ flex: 1, minHeight: 0, display: "flex", justifyContent: "center", alignItems: "center" }}>
         <div style={{ position: "relative", padding: 8, borderRadius: 16, background: "var(--surface-2)", border: "1px solid var(--border)" }}>
           <div ref={gridRef} data-testid="decoy-noodle-grid"
             onPointerDown={(e) => { draggingRef.current = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch {} const c = cellFromPoint(e); if (c) stepTo(c[0], c[1]); }}

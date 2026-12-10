@@ -21,9 +21,11 @@ export default function BlobGame() {
     const c = canvasRef.current;
     const W = c ? c.width / (window.devicePixelRatio || 1) : 600;
     const H = c ? c.height / (window.devicePixelRatio || 1) : 400;
+    // Everything scales with the screen, so a big monitor isn't an empty field.
+    const S = Math.max(0.7, Math.min(W, H) / 480);
     gameRef.current = {
-      W, H,
-      p: { x: W / 2, y: H / 2, r: 14, vx: 0, vy: 0 },
+      W, H, S,
+      p: { x: W / 2, y: H / 2, r: 14 * S, vx: 0, vy: 0 },
       blobs: [], pops: [], target: null, keys: new Set(),
       score: 0, level: 1, state: "playing", spawnIn: 0, t: 0,
     };
@@ -36,7 +38,7 @@ export default function BlobGame() {
     if (!wrap || !c) return undefined;
     const fit = () => {
       const w = Math.max(240, wrap.clientWidth);
-      const h = Math.round(Math.min(Math.max(320, window.innerHeight * 0.58), w * 1.25));
+      const h = Math.max(240, wrap.clientHeight);
       const dpr = window.devicePixelRatio || 1;
       c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
       c.style.width = `${w}px`; c.style.height = `${h}px`;
@@ -62,7 +64,7 @@ export default function BlobGame() {
       // Sizes around the player's: mostly edible, some dangerous.
       const big = Math.random() < 0.28 + Math.min(0.12, g.level * 0.02);
       const r = big ? g.p.r * rand(1.1, 1.8) : g.p.r * rand(0.3, 0.85);
-      const speed = rand(30, 70) * (big ? 0.8 : 1) * (1 + g.level * 0.06);
+      const speed = rand(30, 70) * g.S * (big ? 0.8 : 1) * (1 + g.level * 0.06);
       let x, y;
       if (side === 0) { x = -r; y = rand(0, g.H); } else if (side === 1) { x = g.W + r; y = rand(0, g.H); }
       else if (side === 2) { x = rand(0, g.W); y = -r; } else { x = rand(0, g.W); y = g.H + r; }
@@ -126,9 +128,9 @@ export default function BlobGame() {
           g.target = null;
         } else if (g.target) {
           const dx = g.target.x - p.x, dy = g.target.y - p.y, d = Math.hypot(dx, dy);
-          if (d > 4) { ax = dx / d * Math.min(1, d / 60); ay = dy / d * Math.min(1, d / 60); }
+          if (d > 4) { ax = dx / d * Math.min(1, d / (60 * g.S)); ay = dy / d * Math.min(1, d / (60 * g.S)); }
         }
-        const maxV = 190 / Math.sqrt(p.r / 14);
+        const maxV = (190 * g.S) / Math.sqrt(p.r / (14 * g.S));
         p.vx += (ax * maxV - p.vx) * Math.min(1, dt * 6);
         p.vy += (ay * maxV - p.vy) * Math.min(1, dt * 6);
         p.x = Math.min(g.W - p.r * 0.5, Math.max(p.r * 0.5, p.x + p.vx * dt));
@@ -230,7 +232,7 @@ export default function BlobGame() {
   };
 
   return (
-    <div data-testid="decoy-blob">
+    <div data-testid="decoy-blob" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, fontSize: 13, color: "var(--muted)" }}>
         <span><strong style={{ color: "var(--text)" }}>{hud.score}</strong> pts</span>
         <span>Level <strong style={{ color: "var(--text)" }}>{hud.level}</strong></span>
@@ -238,10 +240,10 @@ export default function BlobGame() {
         <span style={{ flex: 1 }} />
         <button type="button" className="btn btn-sm btn-outline-secondary" onClick={newGame}><i className="bi bi-arrow-counterclockwise" /> New game</button>
       </div>
-      <div ref={wrapRef} style={{ position: "relative", borderRadius: 14, overflow: "hidden", border: "1px solid var(--border)" }}>
+      <div ref={wrapRef} style={{ position: "relative", flex: 1, minHeight: 0, borderRadius: 14, overflow: "hidden", border: "1px solid var(--border)" }}>
         <canvas ref={canvasRef} data-testid="decoy-blob-canvas"
           onPointerDown={onDown} onPointerMove={(e) => { if (e.pointerType === "mouse" || e.buttons) pointer(e); }}
-          style={{ display: "block", touchAction: "none", cursor: "crosshair" }} />
+          style={{ position: "absolute", inset: 0, display: "block", touchAction: "none", cursor: "crosshair" }} />
         {hud.state !== "playing" && (
           <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "rgba(15,23,42,.55)", color: "#fff", textAlign: "center", padding: 20 }}>
             <div>

@@ -43,6 +43,23 @@ export default function SlurpStack() {
   const [flash, setFlash] = useState(null); // { col, row } of a too-small tap
   const [best, setBest] = useState(() => { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; } });
   const [next, setNext] = useState(() => ({ col: Math.floor(Math.random() * COLS), color: COLORS[Math.floor(Math.random() * 4)] }));
+  // Cells sized from the space the screen gives the game.
+  const areaRef = useRef(null);
+  const [cellPx, setCellPx] = useState(40);
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return undefined;
+    const fit = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      const byW = (w - 24) / COLS - 4;
+      const byH = (h - 26 - 24) / ROWS - 4;
+      setCellPx(Math.max(18, Math.floor(Math.min(byW, byH, 96))));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const gridRef = useRef(grid);
   gridRef.current = grid;
 
@@ -87,9 +104,9 @@ export default function SlurpStack() {
     }, 170);
   };
 
-  const cell = "min(11vw, 46px)";
+  const cell = `${cellPx}px`;
   return (
-    <div data-testid="decoy-stack">
+    <div data-testid="decoy-stack" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, fontSize: 13, color: "var(--muted)" }}>
         <span><strong style={{ color: "var(--text)" }}>{score}</strong> pts</span>
         <span>Slurped <strong style={{ color: "var(--text)" }}>{cleared}</strong></span>
@@ -97,7 +114,7 @@ export default function SlurpStack() {
         <span style={{ flex: 1 }} />
         <button type="button" className="btn btn-sm btn-outline-secondary" onClick={start}><i className="bi bi-arrow-counterclockwise" /> New game</button>
       </div>
-      <div style={{ display: "flex", justifyContent: "center" }}>
+      <div ref={areaRef} style={{ flex: 1, minHeight: 0, display: "flex", justifyContent: "center", alignItems: "center" }}>
         <div style={{ position: "relative" }}>
           {/* next drop, above its column */}
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${COLS}, ${cell})`, gap: 4, padding: "0 10px", height: 26 }}>

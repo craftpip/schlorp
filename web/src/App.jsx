@@ -303,14 +303,36 @@ export default function App() {
       <div className="decoy-shell" style={{ minHeight: "100vh", background: "var(--bg)", display: "flex", justifyContent: "center", padding: "24px 16px" }}>
         <div className="decoy-pane" style={{ width: "100%", maxWidth: 720, padding: "0 18px", boxSizing: "border-box" }}>
           {/* Decoy tabs (for now: try each decoy). Login stays on Ctrl+Shift+L everywhere. */}
-          <div data-testid="decoy-tabs" style={{ display: "flex", gap: 6, marginBottom: 16, flexWrap: "wrap" }}>
-            {DECOY_TABS.map(([k, label, icon]) => (
-              <button key={k} type="button" data-testid={`decoy-tab-${k}`} className={`btn btn-sm ${decoyTab === k ? "btn-primary" : "btn-outline-secondary"}`} style={{ borderRadius: 99, fontSize: 12, padding: "5px 12px" }} onClick={() => setDecoyTab(k)}><i className={`bi ${icon}`} /> {label}</button>
-            ))}
-          </div>
-          {decoyTab === "blob" && <BlobGame />}
-          {decoyTab === "stack" && <SlurpStack />}
-          {decoyTab === "noodle" && <NoodleGame />}
+          {(() => {
+            const tabs = (
+              <div data-testid="decoy-tabs" style={{ display: "flex", gap: 6, flexWrap: "nowrap", overflowX: "auto", alignItems: "center", scrollbarWidth: "none" }}>
+                {DECOY_TABS.map(([k, label, icon]) => (
+                  <button key={k} type="button" data-testid={`decoy-tab-${k}`} className={`btn btn-sm ${decoyTab === k ? "btn-primary" : "btn-outline-secondary"}`} style={{ borderRadius: 99, fontSize: 12, padding: "4px 11px", whiteSpace: "nowrap", flex: "0 0 auto" }} onClick={() => setDecoyTab(k)}><i className={`bi ${icon}`} /> {label}</button>
+                ))}
+              </div>
+            );
+            if (decoyTab === "memo") return <div style={{ marginBottom: 16 }}>{tabs}</div>;
+            // Games fill the whole window (and can go true fullscreen).
+            const toggleFs = () => {
+              try {
+                if (document.fullscreenElement) document.exitFullscreen();
+                else document.documentElement.requestFullscreen({ navigationUI: "hide" });
+              } catch {}
+            };
+            return (
+              <div data-testid="decoy-game-screen" style={{ position: "fixed", inset: 0, zIndex: 40, background: "#0b0d12", display: "flex", flexDirection: "column" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", flex: "0 0 auto" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>{tabs}</div>
+                  <button type="button" data-testid="decoy-fullscreen" className="btn btn-sm btn-outline-secondary" title="Fullscreen" onClick={toggleFs} style={{ flex: "0 0 auto", padding: "4px 9px" }}><i className="bi bi-arrows-fullscreen" /></button>
+                </div>
+                <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "0 10px 10px" }}>
+                  {decoyTab === "blob" && <BlobGame />}
+                  {decoyTab === "stack" && <SlurpStack />}
+                  {decoyTab === "noodle" && <NoodleGame />}
+                </div>
+              </div>
+            );
+          })()}
           {decoyTab === "memo" && (<>
           <div className="decoy-header" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20, paddingTop: 4 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, cursor: "default", userSelect: "none" }} title="Memo">
