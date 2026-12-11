@@ -2,13 +2,16 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useEffect, useState } from "react";
 import PatternPad from "./components/PatternPad.jsx";
 import SameNamePrompt from "./components/SameNamePrompt.jsx";
-import BlobGame from "./components/decoy/BlobGame.jsx";
-import SlurpStack from "./components/decoy/SlurpStack.jsx";
-import NoodleGame from "./components/decoy/NoodleGame.jsx";
+import { lazy, Suspense } from "react";
 
-// Logged-out decoys: the Memo to-do page and three small games.
-const DECOY_TABS = [["memo", "Memo", "bi-check2-square"], ["blob", "Schlorp the Blob", "bi-circle-fill"], ["stack", "Slurp Stack", "bi-cup-straw"], ["noodle", "Noodle Schlorp", "bi-bezier2"]];
-const DECOY_TITLES = { memo: "Memo", blob: "Schlorp the Blob", stack: "Slurp Stack", noodle: "Noodle Schlorp" };
+// Logged-out decoys: the Memo to-do page and full-screen games. Each game
+// loads only when its tab is opened (they are big).
+const TasteLab = lazy(() => import("./components/decoy/tastelab/index.jsx"));
+const GutFeeling = lazy(() => import("./components/decoy/gutfeeling/index.jsx"));
+const SlurpEcho = lazy(() => import("./components/decoy/slurpecho/index.jsx"));
+const DECOY_GAMES = { tastelab: TasteLab, gut: GutFeeling, echo: SlurpEcho };
+const DECOY_TABS = [["memo", "Memo", "bi-check2-square"], ["tastelab", "The Taste Lab", "bi-cup-hot"], ["gut", "Gut Feeling", "bi-emoji-dizzy"], ["echo", "Slurp Echo", "bi-arrow-repeat"]];
+const DECOY_TITLES = { memo: "Memo", tastelab: "Schlorp: The Taste Lab", gut: "Gut Feeling", echo: "Slurp Echo" };
 import SetupWizard, { setupSkipped } from "./components/SetupWizard.jsx";
 import { usePlaylists } from "./store/PlaylistsContext.jsx";
 
@@ -326,9 +329,14 @@ export default function App() {
                   <button type="button" data-testid="decoy-fullscreen" className="btn btn-sm btn-outline-secondary" title="Fullscreen" onClick={toggleFs} style={{ flex: "0 0 auto", padding: "4px 9px" }}><i className="bi bi-arrows-fullscreen" /></button>
                 </div>
                 <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "0 10px 10px" }}>
-                  {decoyTab === "blob" && <BlobGame />}
-                  {decoyTab === "stack" && <SlurpStack />}
-                  {decoyTab === "noodle" && <NoodleGame />}
+                  {(() => {
+                    const Game = DECOY_GAMES[decoyTab];
+                    return Game ? (
+                      <Suspense fallback={<div style={{ flex: 1, display: "grid", placeItems: "center", color: "#94a3b8", fontSize: 13 }}>Loading…</div>}>
+                        <Game key={decoyTab} />
+                      </Suspense>
+                    ) : null;
+                  })()}
                 </div>
               </div>
             );
