@@ -943,6 +943,80 @@ app.use((req, res, next) => {
 app.get("/scan-saved", (_req, res) => {
   res.redirect("/dashboard");
 });
+// Cropped photos (non-destructive crop, /api/crop): saving one — Download,
+// or dragging it out (the /dl/ link is rewritten to ?download=1) — gives
+// the cropped picture, cut by ffmpeg on the fly. The file itself is never
+// changed. JPEG/PNG/WebP/GIF keep their format; anything else becomes PNG.
+const CROP_KEEP_FORMAT = { jpg: ["mjpeg", "image2pipe", "image/jpeg"], jpeg: ["mjpeg", "image2pipe", "image/jpeg"], png: ["png", "image2pipe", "image/png"], webp: ["libwebp", "webp", "image/webp"], gif: ["gif", "gif", "image/gif"] };
+const CROP_DOWNLOAD_RE = /\.(jpe?g|png|gif|webp|avif|bmp|heic|heif|tiff?|jxl)$/i;
+function croppedDownloadName(name) {
+  const ext = (path.extname(name).slice(1) || "").toLowerCase();
+  return CROP_KEEP_FORMAT[ext] ? name : `${name.replace(/\.[^.]+$/, "")}.png`;
+}
+async function croppedDownloadInfo(fullPath, relPosix) {
+  if (!ffmpegBin) return null;
+  const crop = await mediaCrop.get(relPosix).catch(() => null);
+  if (!crop) return null;
+  const info = await mediaVault.fileInfo(fullPath).catch(() => null);
+  let realName = path.basename(fullPath);
+  if (info && info.locked) {
+    realName = await mediaVault.fileName(fullPath).catch(() => null);
+    if (!realName) return null;
+  }
+  if (!CROP_DOWNLOAD_RE.test(realName)) return null;
+  return { crop, realName, name: croppedDownloadName(realName) };
+}
+app.use("/media", async (req, res, next) => {
+  if ((req.method !== "GET" && req.method !== "HEAD") || String(req.query?.download || "") !== "1") return next();
+  let rel;
+  try { rel = decodeURIComponent(req.path); } catch { return next(); }
+  const fullPath = path.join(mediaDir, rel);
+  const relCheck = path.relative(mediaDir, fullPath);
+  if (!relCheck || relCheck.startsWith("..") || path.isAbsolute(relCheck)) return next();
+  if (isHiddenMetaName(path.basename(fullPath))) return next();
+  const st = await fs.stat(fullPath).catch(() => null);
+  if (!st || !st.isFile()) return next();
+  const ci = await croppedDownloadInfo(fullPath, relCheck.split(path.sep).join("/"));
+  if (!ci) return next();
+  const ext = (path.extname(ci.name).slice(1) || "").toLowerCase();
+  const [codec, fmt, mime] = CROP_KEEP_FORMAT[ext] || CROP_KEEP_FORMAT.png;
+  res.attachment(ci.name);
+  res.type(mime);
+  res.setHeader("Cache-Control", "private, no-store");
+  if (req.method === "HEAD") return res.end();
+  const input = await ffInputFor(fullPath);
+  const { x, y, w, h } = ci.crop;
+  // Same rounding as the viewer's in-memory crop (web/src/lib/cropImage.js).
+  const vf = `crop=w='max(1,min(iw-round(${x}*iw),round(${w}*iw)))':h='max(1,min(ih-round(${y}*ih),round(${h}*ih)))':x='round(${x}*iw)':y='round(${y}*ih)':exact=1`;
+  const args = ["-v", "error", ...input.pre, "-i", input.src, "-vf", vf, "-c:v", codec];
+  if (codec === "mjpeg") args.push("-q:v", "2", "-frames:v", "1");
+  else if (codec === "png") args.push("-frames:v", "1");
+  else if (codec === "libwebp") args.push("-quality", "92", "-frames:v", "1");
+  else if (codec === "gif") args.push("-loop", "0");
+  args.push("-f", fmt, "pipe:1");
+  const cp = require("child_process").spawn(ffmpegBin, args, { stdio: ["ignore", "pipe", "pipe"] });
+  let errText = "";
+  const chunks = [];
+  cp.stderr.on("data", (d) => { if (errText.length < 4000) errText += d; });
+  cp.stdout.on("data", (d) => chunks.push(d));
+  let done = false;
+  res.on("close", () => { if (!done && cp.exitCode === null) { done = true; try { cp.kill("SIGKILL"); } catch {} } });
+  const fail = (msg) => {
+    if (done) return; done = true;
+    console.error(`[crop] cropped download failed for ${relCheck}: ${msg}`);
+    if (res.headersSent) return res.destroy();
+    res.removeHeader("Content-Disposition");
+    res.status(500).type("text/plain").send("Could not make the cropped picture.");
+  };
+  cp.on("error", (e) => fail(e.message));
+  cp.on("close", (code) => {
+    const out = Buffer.concat(chunks);
+    if (code !== 0 || !out.length) return fail(errText.trim().split("\n").pop() || `ffmpeg exit ${code}`);
+    if (done) return; done = true;
+    res.setHeader("Content-Length", String(out.length));
+    res.end(out);
+  });
+});
 // "Download" from the media panel: `?download=1` makes the browser save the
 // file under its own name instead of opening it inline. Applies to plain and
 // encrypted files (the decrypting route below keeps this header).
@@ -1675,6 +1749,9 @@ app.post("/api/media/drag-link", async (req, res) => {
     // Images only: drag-out never hands a desktop app a link to a video or other file.
     if (!DRAG_OUT_IMAGE_RE.test(name)) return res.status(415).json({ ok: false, error: "only images can be dragged out" });
     const relPosix = relCheck.split(path.sep).join("/");
+    // A cropped photo is saved cropped (see croppedDownloadInfo) — maybe as PNG.
+    const ci = await croppedDownloadInfo(fullPath, relPosix).catch(() => null);
+    if (ci) name = ci.name;
     const { token, exp } = makeDragToken(relPosix);
     return res.json({ ok: true, url: `/dl/${token}/${encodeURIComponent(name)}`, name, expiresAt: exp });
   } catch (error) {

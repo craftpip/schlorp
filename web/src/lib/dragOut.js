@@ -41,7 +41,7 @@ function cached(url) {
 function remember(url, j) {
   if (!j || !j.ok || !j.url) return null;
   const href = new URL(j.url, window.location.href).href;
-  links.set(url, { href, exp: Number(j.expiresAt) || Date.now() + 5 * 60 * 1000 });
+  links.set(url, { href, name: j.name || "", exp: Number(j.expiresAt) || Date.now() + 5 * 60 * 1000 });
   if (links.size > 500) links.delete(links.keys().next().value);
   return href;
 }
@@ -86,7 +86,9 @@ export function setDragOutData(dataTransfer, { url, name }) {
   const href = u && linkNow(u);
   if (!href) return false;
   // ':' separates the DownloadURL fields; '/' or '\' would make a path.
-  const file = String(name || "").split("/").pop().replace(/[:\\/]/g, "_") || "image";
+  // The server's name wins: a cropped photo may be saved as PNG.
+  const served = (links.get(u) || {}).name;
+  const file = String(served || name || "").split("/").pop().replace(/[:\\/]/g, "_") || "image";
   // Chrome on Windows/macOS/X11 saves the file itself from DownloadURL;
   // elsewhere (Wayland, Firefox) the drop target fetches the uri-list link.
   try { dataTransfer.setData("DownloadURL", `${mimeForName(file)}:${file}:${href}`); } catch {}
