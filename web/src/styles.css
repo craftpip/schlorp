@@ -1060,3 +1060,12 @@
       body.rsel-replace [data-testid="media-grid-files"] [data-testid="media-tile-file"]:not([data-rsel]),
       body.rsel-replace [data-testid="media-grid-files"] [data-testid="media-tile-pile"]:not([data-rsel]){outline:none !important}
       [data-testid="media-grid-files"] [data-rsel]{outline:4px solid #fff !important;border-radius:10px !important}
+      /* Phones/tablets: no frosted-glass blur anywhere. A backdrop blur is
+         redrawn whenever anything under it changes (a playing video, a
+         scrolling grid), and phone GPUs drop frames doing it — the viewer
+         stuttered while the same video played smoothly on its own.
+         !important also beats the inline backdropFilter styles. */
+      @media (pointer: coarse){
+        *, *::before, *::after{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+        .media-sticky{background:color-mix(in srgb, var(--bg) 94%, transparent) !important}
+      }
