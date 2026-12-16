@@ -232,6 +232,22 @@ export default function Media() {
     }, { replace: true });
   };
   const setFilter = (v) => setParam("q", v);
+  // The filter box keeps its own text: writing every keystroke to the URL
+  // and reading it back made the box lag behind the router while the grid
+  // re-filtered, and letters typed in that gap were lost. The URL (?q=) and
+  // the filtering follow a moment after typing stops.
+  const [filterText, setFilterText] = useState(filter);
+  const filterTimerRef = useRef(0);
+  useEffect(() => {
+    // Outside changes (Clear filters, back/forward) — not our own pending write.
+    if (!filterTimerRef.current) setFilterText(filter);
+  }, [filter]);
+  useEffect(() => () => clearTimeout(filterTimerRef.current), []);
+  const onFilterInput = (v) => {
+    setFilterText(v);
+    clearTimeout(filterTimerRef.current);
+    filterTimerRef.current = setTimeout(() => { filterTimerRef.current = 0; setFilter(v); }, 200);
+  };
   const setType = (v) => setParam("type", v === "all" ? "" : v);
   const [viewerKey, setViewerKey] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
@@ -762,6 +778,7 @@ export default function Media() {
   // Missing folder on disk (API 400 ENOENT) with nothing loaded.
   const folderMissing = !!err && items.length === 0 && /ENOENT|no such file or directory|ENOTDIR/i.test(err);
   const clearFilters = () => {
+    clearTimeout(filterTimerRef.current); filterTimerRef.current = 0; setFilterText("");
     const ns = new URLSearchParams(searchParams);
     ns.delete("q");
     ns.delete("type");
@@ -5092,7 +5109,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         <div className="media-tools-row" data-tools-row="search" style={{ display: "contents" }}>
         <span className="media-filter-wrap" style={{ position: "relative", display: "inline-flex", maxWidth: 200, height: 31 }}>
         <span className="btn-kbd-hint">1</span>
-        <input data-testid="media-filter" ref={filterInputRef} className="form-control form-control-sm media-filter" style={{ width: "100%", maxWidth: "none", height: 31 }} placeholder="Filter files…" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") e.currentTarget.blur(); }} />
+        <input data-testid="media-filter" ref={filterInputRef} className="form-control form-control-sm media-filter" style={{ width: "100%", maxWidth: "none", height: 31 }} placeholder="Filter files…" value={filterText} onChange={(e) => onFilterInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") e.currentTarget.blur(); }} />
         </span>
         <button data-testid="media-refresh" className="btn btn-sm btn-outline-secondary" style={{ height: 31, display: "inline-flex", alignItems: "center" }} onClick={refresh} disabled={loading} title="Refresh"><i className="bi bi-arrow-clockwise" /></button>
         <button data-testid="media-upload" type="button" className="btn btn-sm btn-outline-secondary" style={{ height: 31, display: "inline-flex", alignItems: "center", gap: 5 }} onClick={() => { if (uploadInputRef.current) uploadInputRef.current.click(); }} disabled={inPlaylistView} title={inPlaylistView ? "Open a folder to upload" : `Upload files to ${folder || "Media"} — or drag & drop files/folders here${tasks.vault && tasks.vault.encryptNew ? " (encrypted)" : ""}`}><i className="bi bi-cloud-arrow-up" /> <span className="media-btn-label">Upload</span></button>
