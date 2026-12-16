@@ -28,7 +28,7 @@ export function mimeForName(name) {
   return (m && MIME[m[1].toLowerCase()]) || "application/octet-stream";
 }
 
-// media URL (/media/...) → { href, exp }
+// media URL (/f/...) → { href, exp }
 const links = new Map();
 const pending = new Map();
 const FRESH_MS = 60 * 1000; // re-ask when less than this is left
@@ -77,7 +77,7 @@ function linkNow(u) {
   return null;
 }
 
-// `url` is the image's same-origin media URL (e.g. /media/a/b.jpg); `name`
+// `url` is the image's same-origin media URL (e.g. /f/a/b.jpg); `name`
 // its real name (an encrypted file's on-disk name is a random code).
 // Returns false (and adds nothing) for non-images.
 export function setDragOutData(dataTransfer, { url, name }) {

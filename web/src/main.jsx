@@ -30,12 +30,12 @@ createRoot(document.getElementById("root")).render(
         <StacksProvider>
         <Routes>
           <Route path="/" element={<App />}>
-            <Route index element={<Navigate to="/dashboard" replace />} />
-            <Route path="dashboard" element={<Dashboard />} />
-            <Route path="media" element={<Media />} />
-            <Route path="collections" element={<Saved />} />
-            <Route path="profiles" element={<Profiles />} />
-            <Route path="settings" element={<Settings />} />
+            <Route index element={<Navigate to="/home" replace />} />
+            <Route path="home" element={<Dashboard />} />
+            <Route path="notes" element={<Media />} />
+            <Route path="lists" element={<Saved />} />
+            <Route path="people" element={<Profiles />} />
+            <Route path="prefs" element={<Settings />} />
             <Route path="*" element={<Dashboard />} />
           </Route>
         </Routes>

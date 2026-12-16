@@ -141,12 +141,12 @@ async function unlockVaultAfterLogin(kind, secret) {
   }
 }
 // Loopback-only token so server-side ffmpeg/ffprobe can read encrypted files
-// through the decrypting /media route without the panel password.
+// through the decrypting /f route without the panel password.
 const INTERNAL_MEDIA_TOKEN = require("crypto").randomBytes(24).toString("hex");
 const INTERNAL_POST_PATHS = new Set(["/scan-saved", "/queue/add", "/sync-queue/pending/remove"]);
 function internalMediaUrl(fullPath) {
   const rel = path.relative(mediaDir, fullPath).split(path.sep).map(encodeURIComponent).join("/");
-  return `http://127.0.0.1:${port}/media/${rel}`;
+  return `http://127.0.0.1:${port}/f/${rel}`;
 }
 // ffmpeg/ffprobe input args for a media file: the path itself, or the
 // internal decrypting URL when the file is encrypted.
@@ -837,7 +837,7 @@ app.get("/vnc/status", async (_req, res) => {
 // on Wayland can't save the file on drop itself). So the page asks for a
 // signed link to that one file (POST /api/media/drag-link, needs a session),
 // valid DRAG_LINK_TTL_MS; /dl/<token>/<real name> serves it like
-// /media/<file>?download=1. The name segment is what the desktop saves it as.
+// /f/<file>?download=1. The name segment is what the desktop saves it as.
 const DRAG_LINK_SECRET = require("crypto").randomBytes(32);
 const DRAG_LINK_TTL_MS = 10 * 60 * 1000;
 const DRAG_OUT_IMAGE_RE = /\.(jpe?g|png|gif|webp|avif|bmp|svg|heic|heif|tiff?|jxl)$/i;
@@ -867,7 +867,7 @@ app.use((req, res, next) => {
   if (!rel) return res.status(403).type("text/plain").send("This drag link has expired — drag the file out of the panel again.");
   // Rewrite to the normal media route; the auth middleware lets it through.
   req._schlorpDragLink = true;
-  req.url = `/media/${rel.split("/").map(encodeURIComponent).join("/")}?download=1`;
+  req.url = `/f/${rel.split("/").map(encodeURIComponent).join("/")}?download=1`;
   return next();
 });
 
@@ -896,14 +896,14 @@ app.use((req, res, next) => {
   // Server-internal calls (ffmpeg reading encrypted media, selfPost) carry a
   // per-process random token and must come from loopback.
   if (req.headers["x-schlorp-internal"] === INTERNAL_MEDIA_TOKEN && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(String(req.socket.remoteAddress || ""))) {
-    // Only what the server itself needs: ffmpeg reading /media, and selfPost.
-    const internalOk = ((req.method === "GET" || req.method === "HEAD") && req.path.startsWith("/media/"))
+    // Only what the server itself needs: ffmpeg reading /f, and selfPost.
+    const internalOk = ((req.method === "GET" || req.method === "HEAD") && req.path.startsWith("/f/"))
       || (req.method === "POST" && INTERNAL_POST_PATHS.has(req.path));
     if (internalOk) return next();
   }
   if (!isPanelProtected()) return next();
   // Signed drag-out link (see readDragToken): one file, read only.
-  if (req._schlorpDragLink && (req.method === "GET" || req.method === "HEAD") && req.path.startsWith("/media/")) return next();
+  if (req._schlorpDragLink && (req.method === "GET" || req.method === "HEAD") && req.path.startsWith("/f/")) return next();
   // Public endpoints
   if (req.path === "/api/auth/status" || req.path === "/api/auth" || req.path === "/health" || req.path.startsWith("/health") || req.path === "/vnc/status" || req.path === "/website" || req.path.startsWith("/website/")) return next();
   // Session token from a password or pattern login. Reads (GET/HEAD: media,
@@ -927,10 +927,10 @@ app.use((req, res, next) => {
   // quietly failing to load videos.
   res.setHeader("X-Schlorp-Auth", "required");
   // Opening a page in the browser (address bar, link, reload — even
-  // /media/?f=… which looks like a file path) always gets the page, so the
+  // /notes?f=… which looks like a file path) always gets the page, so the
   // logged-out view shows instead of a JSON error.
   const navigation = req.headers["sec-fetch-mode"] === "navigate" || req.headers["sec-fetch-dest"] === "document";
-  const fileOrApi = req.path.startsWith("/api/") || /^\/media\/./.test(req.path);
+  const fileOrApi = req.path.startsWith("/api/") || /^\/f\/./.test(req.path);
   if (req.method === "GET" && (navigation || !fileOrApi)) {
     res.removeHeader("X-Schlorp-Auth");
     const distIndex = path.join(webDistDir, "index.html");
@@ -941,7 +941,7 @@ app.use((req, res, next) => {
 
 // ---- Protected: media files, SPA page routes (React enforces auth client-side on hard reload) ----
 app.get("/scan-saved", (_req, res) => {
-  res.redirect("/dashboard");
+  res.redirect("/");
 });
 // Cropped photos (non-destructive crop, /api/crop): saving one — Download,
 // or dragging it out (the /dl/ link is rewritten to ?download=1) — gives
@@ -966,7 +966,7 @@ async function croppedDownloadInfo(fullPath, relPosix) {
   if (!CROP_DOWNLOAD_RE.test(realName)) return null;
   return { crop, realName, name: croppedDownloadName(realName) };
 }
-app.use("/media", async (req, res, next) => {
+app.use("/f", async (req, res, next) => {
   if ((req.method !== "GET" && req.method !== "HEAD") || String(req.query?.download || "") !== "1") return next();
   let rel;
   try { rel = decodeURIComponent(req.path); } catch { return next(); }
@@ -1020,7 +1020,7 @@ app.use("/media", async (req, res, next) => {
 // "Download" from the media panel: `?download=1` makes the browser save the
 // file under its own name instead of opening it inline. Applies to plain and
 // encrypted files (the decrypting route below keeps this header).
-app.use("/media", (req, res, next) => {
+app.use("/f", (req, res, next) => {
   if ((req.method === "GET" || req.method === "HEAD") && String(req.query?.download || "") === "1") {
     let base = "";
     try { base = path.basename(decodeURIComponent(req.path)); } catch {}
@@ -1030,7 +1030,7 @@ app.use("/media", (req, res, next) => {
 });
 // Encrypted media (plan 039): decrypt on the fly with HTTP Range support.
 // Plain files fall through to express.static below.
-app.use("/media", async (req, res, next) => {
+app.use("/f", async (req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD") return next();
   let rel;
   try { rel = decodeURIComponent(req.path); } catch { return next(); }
@@ -1091,7 +1091,7 @@ app.use("/media", async (req, res, next) => {
     res.destroy(e);
   }
 });
-app.use("/media", express.static(mediaDir, {
+app.use("/f", express.static(mediaDir, {
   // Some downloaded `.gif` files are actually MP4 bytes (saved from a .gif
   // URL). Sniff the magic bytes so the player gets a playable MIME type:
   // `ftyp` at offset 4 => MP4 container => serve as video/mp4.
@@ -1728,12 +1728,12 @@ app.post("/api/media/rename", async (req, res) => {
   }
 });
 // Signed drag-out link for one media file (see readDragToken). Body: { url }
-// = the file's /media/... URL as the page uses it.
+// = the file's /f/... URL as the page uses it.
 app.post("/api/media/drag-link", async (req, res) => {
   try {
     let rel = String(req.body?.url || "").split(/[?#]/)[0];
-    if (!rel.startsWith("/media/")) return res.status(400).json({ ok: false, error: "url must be a /media/ path" });
-    try { rel = decodeURIComponent(rel.slice("/media/".length)); } catch { return res.status(400).json({ ok: false, error: "bad url" }); }
+    if (!rel.startsWith("/f/")) return res.status(400).json({ ok: false, error: "url must be a /f/ path" });
+    try { rel = decodeURIComponent(rel.slice("/f/".length)); } catch { return res.status(400).json({ ok: false, error: "bad url" }); }
     const fullPath = path.join(mediaDir, rel);
     const relCheck = path.relative(mediaDir, fullPath);
     if (!relCheck || relCheck.startsWith("..") || path.isAbsolute(relCheck)) return res.status(400).json({ ok: false, error: "bad path" });
@@ -3060,7 +3060,7 @@ app.get("/api/playlists/:id", async (req, res) => {
           if (shown !== dirPart) entry.displayDir = shown;
         }
       }
-      // Videos get their poster as `thumb` (media-relative key for /media/ URLs).
+      // Videos get their poster as `thumb` (media-relative key for /f/ URLs).
       const shownName = entry.displayName || name;
       const ext = shownName.includes(".") ? String(shownName.split(".").pop()).toLowerCase() : "";
       if (!PLAYLIST_VIDEO_EXT.has(ext)) return entry;
@@ -5190,12 +5190,7 @@ app.post("/queue/gap", async (req, res) => {
 
 // SPA fallback for BrowserRouter — must be AFTER all /api, /queue, /health routes
 app.get("/{*splat}", (req, res, next) => {
-  if (req.path === "/media" || req.path === "/media/") {
-    const distIndex = path.join(webDistDir, "index.html");
-    if (fsSync.existsSync(distIndex)) return res.sendFile(distIndex);
-    return next();
-  }
-  if (req.path.startsWith("/api/") || req.path.startsWith("/queue") || req.path.startsWith("/media/") || req.path === "/health" || req.path === "/ws" || req.path.startsWith("/health")) return next();
+  if (req.path.startsWith("/api/") || req.path.startsWith("/queue") || req.path.startsWith("/f/") || req.path === "/health" || req.path === "/ws" || req.path.startsWith("/health")) return next();
   const distIndex = path.join(webDistDir, "index.html");
   if (fsSync.existsSync(distIndex)) return res.sendFile(distIndex);
   return next();

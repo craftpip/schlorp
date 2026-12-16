@@ -90,7 +90,7 @@ function fmtSize(bytes) {
 }
 function toMediaUrl(folder, rel) {
   const base = folder ? `${folder.replace(/\/$/, "")}/${rel}` : rel;
-  return "/media/" + base.split("/").filter(Boolean).map(encodeURIComponent).join("/");
+  return "/f/" + base.split("/").filter(Boolean).map(encodeURIComponent).join("/");
 }
 function timeAgo(iso) {
   if (!iso) return "";
@@ -2391,12 +2391,12 @@ const collapseSpreadUnlessMember = (fid) => {
       return v ? `${u}?v=${v}` : u;
     }
     if (isPlItem && thumb) {
-      const u = "/media/" + String(thumb).split("/").filter(Boolean).map(encodeURIComponent).join("/");
+      const u = "/f/" + String(thumb).split("/").filter(Boolean).map(encodeURIComponent).join("/");
       return thumbBust ? `${u}?v=${thumbBust}` : u;
     }
     const cat = fileCategory(it.displayName || it.name);
     if (cat === "photo" || cat === "gif") {
-      if (isPlItem) return "/media/" + String(it.rel || it.name).split("/").filter(Boolean).map(encodeURIComponent).join("/");
+      if (isPlItem) return "/f/" + String(it.rel || it.name).split("/").filter(Boolean).map(encodeURIComponent).join("/");
       return toMediaUrl(folder, it.rel || it.name);
     }
     // Video without a `-poster.*` sibling: serve the cover art embedded in the
@@ -5013,7 +5013,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
   })();
   // Download (save to disk) for the clicked/selected files — folders never.
   // Encrypted files arrive decrypted (server ?download=1 → attachment).
-  const mediaUrlOf = (it) => (it && it._isPlaylistItem ? "/media/" + String(it.rel || it.name).split("/").filter(Boolean).map(encodeURIComponent).join("/") : toMediaUrl(folder, rowKey(it)));
+  const mediaUrlOf = (it) => (it && it._isPlaylistItem ? "/f/" + String(it.rel || it.name).split("/").filter(Boolean).map(encodeURIComponent).join("/") : toMediaUrl(folder, rowKey(it)));
   const ctxDownload = (() => {
     if (!ctxMenu || !ctxMenu.entry) return null;
     const entry = ctxMenu.entry;
@@ -5454,7 +5454,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         const label = displayName(it);
         const keyName = rowKey(it);
         const isPlItem = !!it._isPlaylistItem;
-        const viewerSrc = isPlItem ? "/media/" + String(keyName).split("/").filter(Boolean).map(encodeURIComponent).join("/") : toMediaUrl(folder, keyName);
+        const viewerSrc = isPlItem ? "/f/" + String(keyName).split("/").filter(Boolean).map(encodeURIComponent).join("/") : toMediaUrl(folder, keyName);
         const viewerFilePath = isPlItem ? String(keyName) : (folder ? `${folder}/${keyName}` : keyName);
         // Bound compare source (main file only): slide between the two images.
         const cmp = (() => {
@@ -5462,7 +5462,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
           if (!rel) return null;
           const peer = items.find((x) => !x.dir && mediaRelOfItem(x) === rel);
           const label = peer ? (peer.displayName || peer.name) : rel.split("/").pop();
-          return { src: "/media/" + rel.split("/").filter(Boolean).map(encodeURIComponent).join("/"), label };
+          return { src: "/f/" + rel.split("/").filter(Boolean).map(encodeURIComponent).join("/"), label };
         })();
         const handleClose = () => {
           setViewerKey(null);

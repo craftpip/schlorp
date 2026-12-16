@@ -1369,7 +1369,7 @@ function bestTemplateSearch(img, st, predX, predY, wide, roi, stick, topN) {
 function parseFolderBase(fp) {
   const raw = String(fp || "");
   const idx = raw.indexOf("/media/");
-  const without = idx !== -1 ? raw.slice(idx + 7) : raw.replace(/^\/+/, "").replace(/^media\//, "");
+  const without = raw.startsWith("/f/") ? raw.slice(3) : idx !== -1 ? raw.slice(idx + 7) : raw.replace(/^\/+/, "").replace(/^media\//, "");
   const parts = without.split("/").filter(Boolean);
   if (!parts.length) return { folder: "", base: "" };
   const base = parts.pop();
@@ -1378,9 +1378,10 @@ function parseFolderBase(fp) {
 function toMediaUrlLocal(fp) {
   if (!fp) return "";
   const s = String(fp);
+  if (s.startsWith("/f/")) return s;
   const idx = s.indexOf("/media/");
-  if (idx !== -1) return s.slice(idx);
-  return s.startsWith("/media/") ? s : s.startsWith("media/") ? `/${s}` : s.startsWith("/") ? s : `/${s}`;
+  if (idx !== -1) return "/f/" + s.slice(idx + 7);
+  return s.startsWith("media/") ? `/f/${s.slice(6)}` : s.startsWith("/") ? s : `/${s}`;
 }
 function deriveTitleLocal(url, filePath) {
   if (filePath) {

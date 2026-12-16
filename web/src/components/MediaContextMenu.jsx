@@ -61,7 +61,7 @@ export default function MediaContextMenu({ menu, onClose, stacks, selCount, dele
         </div>
       )}
       {lock.available && lock.needsSetup && (
-        <MenuItem data-testid="media-ctx-setup-encryption" label="Set up encryption…" icon="bi-shield-lock" onClick={() => { onClose(); window.location.href = "/settings"; }} />
+        <MenuItem data-testid="media-ctx-setup-encryption" label="Set up encryption…" icon="bi-shield-lock" onClick={() => { onClose(); window.location.href = "/prefs"; }} />
       )}
       {lock.available && !lock.needsSetup && !isFolder && !isEmptyArea && lockFiles.unlocked > 0 && (
         <MenuItem data-testid="media-ctx-lock" label={lockFilesTotal > 1 ? `Encrypt ${lockFiles.unlocked} file${lockFiles.unlocked === 1 ? "" : "s"}` : "Encrypt file"} icon="bi-lock-fill" onClick={() => { onClose(); lock.onLockFiles(); }} />

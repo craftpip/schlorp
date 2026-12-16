@@ -104,7 +104,7 @@ export default function Saved() {
   }, []);
 
   const onDownloadAll = async () => { if (!pending.length) return; setGlobalBusy("download"); const folderToAccount = new Map(lists.map((li) => [String(li.folder || ""), String(li.account || "default")])); const byKey = {}; for (const p of pending) { const f = String(p.folder || ""); const a = folderToAccount.get(f) || String(p.account || "default"); const key = `${f}|||${a}`; (byKey[key] = byKey[key] || []).push(p.url); } for (const [key, us] of Object.entries(byKey)) { const [f, a] = key.split("|||"); await fetch("/queue/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: us, folder: f, account: a }) }); } for (const p of pending) { await fetch("/sync-queue/pending/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: p.url }) }); }
-    showToast("Download has been queued"); load(); setGlobalBusy(null); setTimeout(() => navigate("/dashboard"), 900); };
+    showToast("Download has been queued"); load(); setGlobalBusy(null); setTimeout(() => navigate("/home"), 900); };
   const [busyIdx, setBusyIdx] = useState(null);
   const effBusy =
     globalBusy ||
@@ -168,7 +168,7 @@ export default function Saved() {
       for (const u of urls) {
         await fetch("/sync-queue/pending/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: u }) });
       }
-      showToast("Download has been queued"); load(); setTimeout(() => navigate("/dashboard"), 900);
+      showToast("Download has been queued"); load(); setTimeout(() => navigate("/home"), 900);
     } catch (e) { setMsg(e.message); }
     finally { setBusyIdx(null); }
   };

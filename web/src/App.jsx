@@ -637,11 +637,11 @@ export default function App() {
           {auth.protected && auth.authed && <button className="btn btn-sm btn-outline-secondary" style={{ marginLeft: 8 }} onClick={doLogout}><i className="bi bi-box-arrow-right" /> Logout</button>}
         </div>
         <nav className="app-nav" style={{ display: "flex", gap: 8, marginBottom: 18, flexWrap: "wrap" }}>
-          <NavLink to="/dashboard" title="Dashboard" className={({ isActive }) => `btn btn-sm ${isActive ? "btn-primary" : "btn-outline-secondary"}`}><i className="bi bi-download" /> <span className="app-nav-label">Dashboard</span></NavLink>
-          <NavLink to="/media" title="Media" className={({ isActive }) => `btn btn-sm ${isActive ? "btn-primary" : "btn-outline-secondary"}`}><i className="bi bi-collection-play" /> <span className="app-nav-label">Media</span></NavLink>
-          <NavLink to="/collections" title="Collections" className={({ isActive }) => `btn btn-sm ${isActive ? "btn-primary" : "btn-outline-secondary"}`}><i className="bi bi-bookmark-star" /> <span className="app-nav-label">Collections</span>{hasFlagged && <i className="bi bi-exclamation-triangle-fill" style={{ color: "#f59e0b", marginLeft: 2, fontSize: 11 }} title="Login expired — some collections paused" />}</NavLink>
-          <NavLink to="/profiles" title="Profiles" className={({ isActive }) => `btn btn-sm ${isActive ? "btn-primary" : "btn-outline-secondary"}`}><i className="bi bi-people" /> <span className="app-nav-label">Profiles</span></NavLink>
-          <NavLink to="/settings" title="Settings" className={({ isActive }) => `btn btn-sm ${isActive ? "btn-primary" : "btn-outline-secondary"}`}><i className="bi bi-gear" /> <span className="app-nav-label">Settings</span></NavLink>
+          <NavLink to="/home" title="Dashboard" className={({ isActive }) => `btn btn-sm ${isActive ? "btn-primary" : "btn-outline-secondary"}`}><i className="bi bi-download" /> <span className="app-nav-label">Dashboard</span></NavLink>
+          <NavLink to="/notes" title="Media" className={({ isActive }) => `btn btn-sm ${isActive ? "btn-primary" : "btn-outline-secondary"}`}><i className="bi bi-collection-play" /> <span className="app-nav-label">Media</span></NavLink>
+          <NavLink to="/lists" title="Collections" className={({ isActive }) => `btn btn-sm ${isActive ? "btn-primary" : "btn-outline-secondary"}`}><i className="bi bi-bookmark-star" /> <span className="app-nav-label">Collections</span>{hasFlagged && <i className="bi bi-exclamation-triangle-fill" style={{ color: "#f59e0b", marginLeft: 2, fontSize: 11 }} title="Login expired — some collections paused" />}</NavLink>
+          <NavLink to="/people" title="Profiles" className={({ isActive }) => `btn btn-sm ${isActive ? "btn-primary" : "btn-outline-secondary"}`}><i className="bi bi-people" /> <span className="app-nav-label">Profiles</span></NavLink>
+          <NavLink to="/prefs" title="Settings" className={({ isActive }) => `btn btn-sm ${isActive ? "btn-primary" : "btn-outline-secondary"}`}><i className="bi bi-gear" /> <span className="app-nav-label">Settings</span></NavLink>
         </nav>
         <Outlet />
         <SameNamePrompt />

@@ -7,7 +7,7 @@ function toMediaUrl(fp) {
   if (!fp) return "";
   const s = String(fp);
   const idx = s.indexOf("/media/");
-  if (idx !== -1) return s.slice(idx);
+  if (idx !== -1) return "/f/" + s.slice(idx + 7);
   return s;
 }
 function deriveTitle(url, filePath) {
