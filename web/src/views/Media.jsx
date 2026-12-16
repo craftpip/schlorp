@@ -5038,6 +5038,16 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
       },
     };
   })();
+  // Open the clicked video by its own link in a new browser tab — the
+  // browser's plain player, without the viewer around it.
+  const ctxOpenTab = (() => {
+    if (!ctxMenu || !ctxMenu.entry) return null;
+    const entry = ctxMenu.entry;
+    if (entry.kind !== "file" || !entry.it || entry.it.dir) return null;
+    if (fileCategory(entry.it.displayName || entry.it.name) !== "video") return null;
+    const url = mediaUrlOf(entry.it);
+    return { onOpenTab: () => { window.open(url, "_blank", "noopener"); } };
+  })();
   const ctxLock = (() => {
     if (!ctxMenu || !ctxMenu.entry || !tasks.vault) return null;
     const entry = ctxMenu.entry;
@@ -5554,6 +5564,7 @@ const stackBorderColor = (stackId) => stackColorFor(stackId, null).color;
         lock={ctxLock}
         preview={ctxPreview}
         download={ctxDownload}
+        openTab={ctxOpenTab}
         compare={(() => {
           const e = ctxMenu && ctxMenu.entry;
           if (!e || e.kind !== "file" || !e.it || !e.it.compareWith) return null;
