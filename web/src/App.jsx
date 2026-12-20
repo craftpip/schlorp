@@ -10,9 +10,10 @@ const TasteLab = lazy(() => import("./components/decoy/tastelab/index.jsx"));
 const GutFeeling = lazy(() => import("./components/decoy/gutfeeling/index.jsx"));
 const SlurpEcho = lazy(() => import("./components/decoy/slurpecho/index.jsx"));
 const PuddleKingdom = lazy(() => import("./components/decoy/puddlekingdom/index.jsx"));
-const DECOY_GAMES = { tastelab: TasteLab, gut: GutFeeling, echo: SlurpEcho, puddle: PuddleKingdom };
-const DECOY_TABS = [["memo", "Memo", "bi-check2-square"], ["tastelab", "The Taste Lab", "bi-cup-hot"], ["gut", "Gut Feeling", "bi-emoji-dizzy"], ["echo", "Slurp Echo", "bi-arrow-repeat"], ["puddle", "Puddle Kingdom", "bi-droplet-half"]];
-const DECOY_TITLES = { memo: "Memo", tastelab: "Schlorp: The Taste Lab", gut: "Gut Feeling", echo: "Slurp Echo", puddle: "Puddle Kingdom" };
+const BlobGame = lazy(() => import("./components/decoy/BlobGame.jsx"));
+const DECOY_GAMES = { tastelab: TasteLab, gut: GutFeeling, echo: SlurpEcho, puddle: PuddleKingdom, blob: BlobGame };
+const DECOY_TABS = [["memo", "Memo", "bi-check2-square"], ["tastelab", "The Taste Lab", "bi-cup-hot"], ["gut", "Gut Feeling", "bi-emoji-dizzy"], ["echo", "Slurp Echo", "bi-arrow-repeat"], ["puddle", "Puddle Kingdom", "bi-droplet-half"], ["blob", "Schlorp the Blob", "bi-circle-fill"]];
+const DECOY_TITLES = { memo: "Memo", tastelab: "Schlorp: The Taste Lab", gut: "Gut Feeling", echo: "Slurp Echo", puddle: "Puddle Kingdom", blob: "Schlorp the Blob" };
 import SetupWizard, { setupSkipped } from "./components/SetupWizard.jsx";
 import { usePlaylists } from "./store/PlaylistsContext.jsx";
 
