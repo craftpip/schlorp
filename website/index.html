@@ -4,6 +4,12 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Schlorp Machine — feed it links. enjoyyy.</title>
+<meta name="description" content="Self-hosted video downloader & encrypted media vault with CloakBrowser stealth, ffmpeg HLS/DASH muxing, one-handed keyboard viewer, non-destructive crop, and paranoid-grade decoy disguise." />
+<meta property="og:title" content="Schlorp Machine — feed it links. enjoyyy." />
+<meta property="og:description" content="Self-hosted video downloader & encrypted media vault. Stealth browser, ffmpeg muxing, AES-256 hidden-name vault, subject tracking, non-destructive crop, and decoy disguise." />
+<meta property="og:type" content="website" />
+<meta property="og:image" content="logo.png" />
+<meta name="twitter:card" content="summary" />
 <link rel="icon" type="image/png" href="logo.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -347,7 +353,7 @@
 
 <header class="hero">
   <div>
-    <div class="eyebrow"><i class="bi bi-stars"></i> stealth browser goes brrr <em>now with a vault 🔒</em></div>
+    <div class="eyebrow"><i class="bi bi-stars"></i> stealth browser goes brrr <em>v1.2.0 · vault + decoys 🔒</em></div>
     <h1>
         <span class="wiggle">yoink</span><br>
         <span class="grad scribble">all your funny cat videos.</span>
@@ -412,6 +418,8 @@
   <span>•</span><span>🐱 definitely just cat videos</span>
   <span>•</span><span><i class="bi bi-lock-fill"></i> encrypted at rest</span>
   <span>•</span><span>names? what names</span>
+  <span>•</span><span><i class="bi bi-joystick"></i> 5 decoy games</span>
+  <span>•</span><span><i class="bi bi-crop"></i> non-destructive crop</span>
   <span>•</span><span>yoink responsibly</span>
   <span>•</span><span><i class="bi bi-lightning-charge-fill"></i> stealthy puppeteer</span>
   <span>•</span><span>enjoyyy</span>
@@ -423,6 +431,8 @@
   <span>•</span><span>🐱 definitely just cat videos</span>
   <span>•</span><span><i class="bi bi-lock-fill"></i> encrypted at rest</span>
   <span>•</span><span>names? what names</span>
+  <span>•</span><span><i class="bi bi-joystick"></i> 5 decoy games</span>
+  <span>•</span><span><i class="bi bi-crop"></i> non-destructive crop</span>
 </div></div>
 
 <section class="section" id="install">
@@ -546,26 +556,26 @@ ffmpeg -version | head -n 1
     <div class="step feat">
       <div class="feat-icon"><i class="bi bi-controller"></i></div>
       <h3>single-hand screening room</h3>
-      <p>the full spread of video controls: play, seek, speed, mute — all of it. plus complete control with <b style="color:var(--lime)">just 1 hand</b> via keyboard, because the other one's holding snacks. obviously. WASD now drives the whole app too — grid, menus, viewer — so the mouse can retire.</p>
-      <div class="feat-chips"><span><b>space</b> play/pause</span><span><b>WASD</b> seek + navigate</span><span><b>M</b> mute</span><span><b>&lt;&gt;</b> speed</span></div>
+      <p>the full spread of video controls: play, seek, speed, mute — all of it. plus complete control with <b style="color:var(--lime)">just 1 hand</b> via keyboard, because the other one's holding snacks. obviously. WASD drives the whole app too — grid, menus, viewer — and right-click pops any video straight into a direct new tab.</p>
+      <div class="feat-chips"><span><b>space</b> play/pause</span><span><b>WASD</b> seek + navigate</span><span><b>M</b> mute</span><span><b>&lt;&gt;</b> speed</span><span>direct tab link</span></div>
     </div>
     <div class="step feat">
       <div class="feat-icon"><i class="bi bi-palette"></i></div>
       <h3>your hoard, your rules</h3>
-      <p>playlists, stacks, folders, per-account profiles — sort it, pile it, name it, hoard it your way. your /media, your rules, your beautiful mess. no judgment from the worm.</p>
-      <div class="feat-chips"><span><b>playlists</b></span><span>stacks</span><span>custom order</span><span>multi-account</span></div>
+      <p>playlists, stacks, folders, per-account profiles — plus <b>creation clusters</b> and <b>calendar season timelines</b> to browse by era. right-click and drag to box-select whole ranges in a snap. your ./media, your rules, your beautiful mess. no judgment from the worm.</p>
+      <div class="feat-chips"><span><b>season timelines</b></span><span>clusters</span><span>playlists &amp; stacks</span><span>right-drag select</span><span>multi-account</span></div>
     </div>
     <div class="step feat">
       <div class="feat-icon"><i class="bi bi-camera-reels"></i></div>
-      <h3>steady cam, zoom zoom <span class="new-badge">new</span></h3>
-      <p>shaky footage? tap the thing you care about and the viewer locks on, holding it steady while the rest of the frame wobbles around it. double-tap to zoom through 4 levels on photos <i>and</i> videos, pinch, pan, lock the zoom per file. swipe the edge for next, scrub along the bottom. photos get a slideshow with a timer.</p>
-      <div class="feat-chips"><span><b>subject tracking</b></span><span>double-tap zoom</span><span>zoom lock</span><span>slideshow</span></div>
+      <h3>steady cam, zoom &amp; crop <span class="new-badge">new</span></h3>
+      <p>shaky footage? tap the thing you care about and the viewer locks on, holding it steady while the rest of the frame wobbles around it. double-tap through 4 zoom levels on photos <i>and</i> videos, lock zoom per file, run a timed photo slideshow, or hit <b>Ctrl+C</b> for <b>non-destructive crop</b> — originals stay untouched on disk while downloads and drag-outs export the crop.</p>
+      <div class="feat-chips"><span><b>subject tracking</b></span><span><b>Ctrl+C</b> non-destructive crop</span><span>double-tap zoom</span><span>zoom lock</span><span>slideshow</span></div>
     </div>
     <div class="step feat">
       <div class="feat-icon"><i class="bi bi-cloud-arrow-up"></i></div>
-      <h3>drag it, drop it, compare it <span class="new-badge">new</span></h3>
-      <p>drop files from your computer straight onto a folder to upload them — or drag stuff between folders to move it. name already taken? it asks instead of clobbering. drag one photo onto another for a before/after slider. one click in settings pulls the latest worm, no terminal.</p>
-      <div class="feat-chips"><span><b>drag &amp; drop upload</b></span><span>move to folder</span><span>before/after slider</span><span>in-app updates</span></div>
+      <h3>drag in, drag out, compare <span class="new-badge">new</span></h3>
+      <p>drop files from your computer straight onto a folder to upload — or <b>drag files right back out</b> to your desktop or other apps. drag stuff between folders to move (asks before clobbering taken names), or <b>Shift+drag</b> one photo onto another for a before/after slider. one click in settings pulls the latest worm, no terminal.</p>
+      <div class="feat-chips"><span><b>drag in &amp; out</b></span><span>move to folder</span><span>before/after slider</span><span>in-app updates</span></div>
     </div>
   </div>
   <div class="stealth-banner">
@@ -573,9 +583,9 @@ ffmpeg -version | head -n 1
     <div class="stealth-icon"><i class="bi bi-incognito"></i></div>
     <div style="flex:1;min-width:0">
       <div class="stealth-kicker">bonus feature · for the cautious enjoyerrr</div>
-      <h3>paranoid-grade stealth</h3>
-      <p>password lock on? the whole app cosplays as a boring todo list — just groceries in here, officer. urls carry no names, sessions leave no residue. <b>ctrl+shift+L</b> is the secret knock, and the panic button vaporizes you mid-snoop.</p>
-      <div class="feat-chips"><span><b>ctrl+shift+L</b> secret login</span><span><b>esc+`</b> panic button</span><span>todo disguise</span></div>
+      <h3>paranoid-grade stealth <span class="new-badge">upgraded</span></h3>
+      <p>password lock on? the whole app cosplays as a boring todo list — <b>plus 5 full-screen playable decoy games</b> (The Taste Lab, Gut Feeling, Slurp Echo, Puddle Kingdom &amp; Schlorp the Blob) right beside Memo. even logged in, every URL is completely neutral (<b>/home</b>, <b>/notes</b>, <b>/lists</b>, <b>/people</b>, <b>/prefs</b>, files on <b>/f/</b>) so browser history gives nothing away. <b>ctrl+shift+L</b> is the secret knock, and the panic button vaporizes you mid-snoop.</p>
+      <div class="feat-chips"><span><b>ctrl+shift+L</b> secret login</span><span><b>esc+`</b> panic button</span><span>5 decoy games + todo</span><span>neutral /f/ URLs</span></div>
       <div style="margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--faint)">p.s. this is definitely not a <span class="redact">████</span> machine. nope. never was. the worm was never here. 🫡</div>
     </div>
   </div>
@@ -585,10 +595,10 @@ ffmpeg -version | head -n 1
     <div style="flex:1;min-width:0">
       <div class="stealth-kicker">new · media encryption</div>
       <h3>the vault: your hoard, encrypted</h3>
-      <p>flip on encryption and every file gets locked on disk with <b>AES-256</b> — each with its own random key, sealed to your vault. the names vanish too: no title, no extension, no clues. new downloads and uploads are locked the moment they land.</p>
-      <div class="vault-demo"><span>cat-compilation-47.mp4</span><i class="bi bi-arrow-right"></i><span class="code-name">k7q2m9x4c8v1b3n6</span></div>
-      <p>log in with your <b>password</b> or a <b>5×5 pattern</b> and the worm decrypts on the fly while you watch — seeking, thumbnails, playlists, all of it. walk away and it <b>logs out after idle</b> and forgets the key. drive gets stolen? congrats to them on many gigabytes of very expensive noise. move the drive to a new machine and the setup wizard unlocks it with the drive's own password.</p>
-      <div class="feat-chips"><span><b>AES-256</b> per file</span><span>hidden file names</span><span>password or pattern</span><span>log out after idle</span><span>plays straight from encrypted</span><span>works across drives</span></div>
+      <p>flip on encryption and every file gets locked on disk with <b>AES-256</b> — each with its own random key, sealed to your vault. <b>file names AND folder names</b> vanish too: no title, no folder hint, no extension, no clues. new downloads and uploads are locked the moment they land.</p>
+      <div class="vault-demo"><span>cats/cat-compilation-47.mp4</span><i class="bi bi-arrow-right"></i><span class="code-name">r9x4m2k7/k7q2m9x4c8v1b3n6</span></div>
+      <p>log in with your <b>password</b> or a <b>5×5 pattern</b> and the worm decrypts on the fly while you watch — seeking, thumbnails, playlists, crops, all of it. walk away and it <b>logs out after idle</b> and forgets the key. drive gets stolen? congrats to them on many gigabytes of very expensive noise. move the drive to a new machine and the setup wizard unlocks it with the drive's own password.</p>
+      <div class="feat-chips"><span><b>AES-256</b> per file</span><span>hidden file &amp; folder names</span><span>password or pattern</span><span>log out after idle</span><span>plays straight from encrypted</span><span>works across drives</span></div>
     </div>
   </div>
 </section>
@@ -635,6 +645,7 @@ ffmpeg -version | head -n 1
   </div>
   <div style="display:flex;gap:14px;flex-wrap:wrap">
     <span>crafted with wiggles & ffmpeg ✨</span>
+    <a href="https://github.com/craftpip/schlorp/releases" target="_blank" rel="noopener">v1.2.0 releases</a>
     <a href="#install">install</a>
     <a href="#" onclick="event.preventDefault();window.scrollTo({top:0,behavior:'smooth'})">back to top ↑</a>
   </div>

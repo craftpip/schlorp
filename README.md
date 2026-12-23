@@ -15,7 +15,7 @@ Clone the repo, or download the zip and unzip it (unzipped folder is called `sch
 ```bash
 git clone https://github.com/craftpip/schlorp
 cd schlorp && docker compose up --build -d
-# → http://localhost:6767
+# → http://localhost:6768
 ```
 
 **Bare metal** — same worm, no container (needs Node 20+ and `ffmpeg` for HLS/DASH):
